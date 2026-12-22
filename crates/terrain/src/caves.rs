@@ -81,6 +81,10 @@ pub struct CaveSettings {
     /// How much of each kind the whole map gets where nothing is painted, 0 to 255, in
     /// [`Cave::ALL`] order. Overhangs are always painted, so their value is not used.
     pub everywhere: [u8; 4],
+    /// How many cave mouths there are, 0 to 100 (%): patches where caves near the top may
+    /// open to the air in a wide mouth. Everywhere else the cover is kept, beside each
+    /// column too, so no small holes show in slopes and cliffs.
+    pub entrances: u8,
 }
 
 impl Default for CaveSettings {
@@ -92,6 +96,7 @@ impl Default for CaveSettings {
             lava_below: -55,
             lakes: 35,
             everywhere: [0; 4],
+            entrances: 30,
         }
     }
 }
@@ -176,11 +181,15 @@ impl CaveSettings {
         // The cover counts from the lowest ground beside the column too, so caves don't
         // open as small holes in the side of a cliff or canyon wall. A cover of 0 still
         // lets them break through anywhere.
-        let roof = if cover > 0 && lowest_around > MIN_Y {
+        let mouth = if wet { 0.0 } else { self.mouth(x, z) };
+        let sealed = if cover > 0 && lowest_around > MIN_Y {
             top.min(lowest_around) - cover
         } else {
             top - cover
         };
+        // In a cave mouth the cover thins to nothing, so a cave passing under it opens
+        // wide to the sky or the hillside; its tunnels also widen near the top.
+        let roof = if mouth >= 0.5 { top } else { sealed };
         let [tunnels, caverns, chasms, overhangs] = amounts.map(|a| f32::from(a) / 255.0);
         let shore = self.shore(x, z, floor, tunnels, caverns);
         // Lakes hold their water in a basin: no other hollow cuts through it.
@@ -204,7 +213,24 @@ impl CaveSettings {
             |y: i32| basin.is_some_and(|(bed, level, _, _, _)| (bed - 3..=level).contains(&y));
         if tunnels > 0.0 || caverns > 0.0 {
             for y in floor..=roof {
-                if !in_basin(y) && self.hollow(x, y, z, tunnels, caverns) {
+                let widen = 1.0 + 0.8 * mouth * smoothstep((top - 16) as f32, top as f32, y as f32);
+                let hollow =
+                    |x: i32, y: i32, z: i32| self.hollow_widened(x, y, z, tunnels, caverns, widen);
+                // Above the usual roof, in a mouth, a block opens only with hollow all round
+                // it, so the mouth has no thin slivers or one-block holes at its edges.
+                let open = hollow(x, y, z)
+                    && (y <= sealed
+                        || [
+                            (1, 0, 0),
+                            (-1, 0, 0),
+                            (0, 1, 0),
+                            (0, -1, 0),
+                            (0, 0, 1),
+                            (0, 0, -1),
+                        ]
+                        .iter()
+                        .all(|&(dx, dy, dz)| hollow(x + dx, y + dy, z + dz)));
+                if !in_basin(y) && open {
                     carve(y, fill(y));
                 }
             }
@@ -263,15 +289,45 @@ impl CaveSettings {
         }
     }
 
+    /// How much a column is in a cave mouth, 0 (not) to 1 (the middle of one). Mouths are
+    /// round patches about 10 to 20 blocks across.
+    fn mouth(&self, x: i32, z: i32) -> f32 {
+        let share = f32::from(self.entrances.min(100)) / 100.0;
+        if share <= 0.0 {
+            return 0.0;
+        }
+        let n = noise3(
+            x as f32 / 26.0,
+            11.5,
+            z as f32 / 26.0,
+            self.seed.wrapping_add(12),
+        );
+        let from = 0.55 - 0.52 * share;
+        smoothstep(from, from + 0.14, n)
+    }
+
     /// Whether the block is in a tunnel or a cavern, for the given amounts of each.
     fn hollow(&self, x: i32, y: i32, z: i32, tunnels: f32, caverns: f32) -> bool {
+        self.hollow_widened(x, y, z, tunnels, caverns, 1.0)
+    }
+
+    /// Like [`CaveSettings::hollow`], with tunnels `widen` times as wide.
+    fn hollow_widened(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+        tunnels: f32,
+        caverns: f32,
+        widen: f32,
+    ) -> bool {
         let s = self.seed;
         let (fx, fy, fz) = (x as f32, y as f32, z as f32);
         // Tunnels: where two slow noise fields are both near zero. They wind for hundreds
         // of blocks, wider in some stretches than others, and climb and dip as they go.
         let tunnel = tunnels > 0.0 && {
             let wide = 0.75 + 0.6 * gradient3(fx / 110.0, fy / 50.0, fz / 110.0, s.wrapping_add(8));
-            let r = (0.06 + 0.07 * tunnels) * wide;
+            let r = (0.06 + 0.07 * tunnels) * wide * widen;
             // The second field is turned, so the two never line up.
             let (tx, tz) = (fx * 0.8 - fz * 0.6, fx * 0.6 + fz * 0.8);
             gradient3(fx / 72.0, fy / 52.0, fz / 72.0, s).abs() < r
@@ -359,6 +415,11 @@ impl CaveSettings {
         self.carve_column(x, z, top, top, amounts, wet, |y, _| open |= y == top);
         open
     }
+}
+
+fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// Value noise in 3D: smooth, from about -1 to 1, the same for the same input everywhere.
@@ -630,5 +691,58 @@ mod tests {
             }
         }
         assert!(checked > 100, "{checked}");
+    }
+
+    #[test]
+    fn cliff_walls_open_only_in_wide_cave_mouths() {
+        // A cliff face along x = 0: the columns there have their top at 100 and a
+        // neighbour at 60, with tunnels painted under them.
+        let openings = |entrances: u8| {
+            let s = CaveSettings {
+                cover: 3,
+                entrances,
+                ..CaveSettings::default()
+            };
+            let (n, h) = (600usize, 41usize);
+            let mut open = vec![false; n * h];
+            for z in 0..n as i32 {
+                s.carve_column(0, z, 100, 60, [200, 0, 0, 0], false, |y, _| {
+                    if (60..=100).contains(&y) {
+                        open[z as usize * h + (y - 60) as usize] = true;
+                    }
+                });
+            }
+            // The sizes of the holes in the face.
+            let mut seen = vec![false; open.len()];
+            let mut sizes = Vec::new();
+            for i in 0..open.len() {
+                if !open[i] || seen[i] {
+                    continue;
+                }
+                let (mut stack, mut size) = (vec![i], 0);
+                seen[i] = true;
+                while let Some(j) = stack.pop() {
+                    size += 1;
+                    let (z, y) = ((j / h) as i32, (j % h) as i32);
+                    for (dz, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                        let (nz, ny) = (z + dz, y + dy);
+                        if nz < 0 || ny < 0 || nz >= n as i32 || ny >= h as i32 {
+                            continue;
+                        }
+                        let k = nz as usize * h + ny as usize;
+                        if open[k] && !seen[k] {
+                            seen[k] = true;
+                            stack.push(k);
+                        }
+                    }
+                }
+                sizes.push(size);
+            }
+            sizes
+        };
+        assert!(openings(0).is_empty());
+        let mouths = openings(60);
+        assert!(!mouths.is_empty());
+        assert!(mouths.iter().all(|&s| s >= 6), "{mouths:?}");
     }
 }

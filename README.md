@@ -96,8 +96,10 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
      lava fills the bottom, how often a cave ends in an underground lake (lava lakes deep
      down, mostly water higher up, each in a stone basin so it doesn't run into the caves
      around it), a pattern number (another number gives other caves in the same
-     places), and how many caves, caverns and chasms go under the whole map. Nothing opens up
-     next to the sea, so it can't drain in.
+     places), how many caves, caverns and chasms go under the whole map, and **Cave mouths**:
+     patches where a cave near the top opens wide to the sky or a hillside. Everywhere else
+     the ground kept over caves is also kept beside them, so slopes and cliff walls show no
+     small holes. Nothing opens up next to the sea, so it can't drain in.
    - **Resources** (or O) paints a place richer or poorer in ores: **More resources** up to
      four times the usual amount, **Fewer resources** down to none, by the brush's density.
      Every export already fills the underground the way the game does, painted or not: coal,

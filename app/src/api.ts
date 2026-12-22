@@ -30,6 +30,8 @@ export interface Caves {
   lakes: number;
   /** Caves, caverns, chasms and overhangs under the whole map, 0 to 255 (overhangs unused). */
   everywhere: [number, number, number, number];
+  /** How many cave mouths open to the air, 0 to 100 (%). */
+  entrances: number;
 }
 
 /** Ores, other stone, deepslate and geodes (see terrain::resources::ResourceSettings). */

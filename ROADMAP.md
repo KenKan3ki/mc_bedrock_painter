@@ -191,6 +191,12 @@ Ideas suggested while building, worked on after the phases above.
   view. Dec 19 after John's screenshot: lake shores follow the land with bays and points (no
   round cut with sheer walls), rivers no longer cut a channel through a lake bed, and rivers
   through high land run in a valley instead of a slot.
+- **Done Dec 22, 2026.** Better cave break-ins: "For the canyon walls, i made the “blocks before
+  caves” setting to like 3. Could you make the cave breakins better?" (Suggested Dec 22, 2026)
+  Caves now open to the air only in **Cave mouths** (a new % in Cave settings, 30 to start):
+  wide openings with tunnels widening near the top and no slivers or one-block holes at their
+  edges. Everywhere else the ground kept over caves is also kept beside them, so cliff and
+  canyon walls stay whole. With 0 blocks kept, caves still break through anywhere.
 - **Done Dec 22, 2026.** Map edge: "Could you make the transition of the edge of the map more
   seamless" (Suggested Dec 22, 2026, from in-game photos). New maps bring the sea floor down
   to the endless ocean's sand floor (18 under the sea) at the edge, and with "Endless ocean"

@@ -225,6 +225,7 @@ pub struct Caves {
     pub lava_below: i32,
     pub lakes: u8,
     pub everywhere: [u8; 4],
+    pub entrances: u8,
 }
 
 impl Default for Caves {
@@ -242,6 +243,7 @@ impl From<&terrain::caves::CaveSettings> for Caves {
             lava_below: c.lava_below,
             lakes: c.lakes,
             everywhere: c.everywhere,
+            entrances: c.entrances,
         }
     }
 }
@@ -256,6 +258,7 @@ impl From<&Caves> for terrain::caves::CaveSettings {
             lava_below: c.lava_below.clamp(MIN_Y, MAX_Y),
             lakes: c.lakes.min(100),
             everywhere: c.everywhere,
+            entrances: c.entrances.min(100),
         }
     }
 }
