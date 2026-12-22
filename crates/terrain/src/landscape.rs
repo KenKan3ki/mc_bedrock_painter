@@ -139,6 +139,9 @@ pub struct Landscape {
     pub place: Place,
     /// How deep the land cuts between mountains, 0 (shallow) to 1 (deep).
     pub valleys: f32,
+    /// Flat shelves of land at different heights between the coast and the mountains,
+    /// here and there, 0 (smooth slopes) to 1 (many).
+    pub levels: f32,
 }
 
 impl Default for Landscape {
@@ -171,6 +174,7 @@ impl Default for Landscape {
             plateaus: 0.0,
             place: Place::Middle,
             valleys: 0.5,
+            levels: 0.4,
         }
     }
 }
@@ -304,6 +308,11 @@ fn lake_at(lakes: &Buckets<Lake>, x: f32, z: f32, h: f32) -> (f32, Option<i32>) 
             let bed = lake.surface - lake.depth * (1.0 - d * d);
             let land = smoothstep(0.35, 1.0, d);
             h = bed + (h.max(bed) - bed) * land;
+            // Ground about level with the water goes under it, so the lake has no loose
+            // one-block islands and its shore rises a whole block out of the water.
+            if h < lake.surface + 0.5 {
+                h = h.min(lake.surface - 0.6);
+            }
             if h < lake.surface {
                 water = Some(lake.surface as i32);
             }
@@ -314,6 +323,10 @@ fn lake_at(lakes: &Buckets<Lake>, x: f32, z: f32, h: f32) -> (f32, Option<i32>) 
     }
     (h, water)
 }
+
+/// How deep the endless ocean past the map is, in blocks under the sea (see
+/// [`bedrock::Beyond::Ocean`]).
+const OCEAN_DEPTH: f32 = 18.0;
 
 /// Blocks across the smallest hills.
 const DETAIL: f32 = 256.0;
@@ -358,6 +371,7 @@ impl Landscape {
             self.flat,
             self.plateaus,
             self.valleys,
+            self.levels,
         ];
         if shares.iter().any(|v| !(0.0..=1.0).contains(v)) {
             return Err("the land settings must be 0 to 1".into());
@@ -654,6 +668,7 @@ impl Landscape {
             let rise = self.rise(x, z, inland, zone, size);
             let base = (0.04 + 0.22 * peaks * massif) * valley;
             let e = low + rise * (base + (0.15 + 0.95 * peaks) * range) + bumps * 0.5;
+            let e = self.shelves(x, z, e);
             let e = self.mesas(x, z, e, rise);
             self.cliffs(x, z, e, rise * range * 2.0)
         };
@@ -700,6 +715,7 @@ impl Landscape {
             Kind::Mountains => {
                 let valleys = 0.03 + 0.12 * big(2.0, 0x14) + 0.2 * peaks * massif * valley;
                 let e = valleys + (0.3 + 0.95 * peaks) * range + bumps * 1.3;
+                let e = self.shelves(x, z, e);
                 let e = self.mesas(x, z, e, range);
                 self.cliffs(x, z, e, range * 2.0)
             }
@@ -710,7 +726,8 @@ impl Landscape {
                     + bumps * 0.8
                     + more;
                 if e > 0.0 {
-                    self.mesas(x, z, e * (0.35 + 0.35 * peaks), 0.0)
+                    let e = self.shelves(x, z, e * (0.35 + 0.35 * peaks));
+                    self.mesas(x, z, e, 0.0)
                 } else {
                     e
                 }
@@ -749,9 +766,40 @@ impl Landscape {
             }
         } else {
             // A shallow sea floor stays near the surface far out; a deep one drops away.
+            // A little unevenness keeps a gentle floor from showing long straight bands of
+            // one-block steps.
             let p = 2f32.powf((0.5 - self.sea_floor.clamp(0.0, 1.0)) * 2.4);
-            -(-e).min(1.0).powf(p)
+            let floor = -(-e).min(1.0).powf(p);
+            let uneven = 0.25 * bumps * smoothstep(0.0, 0.03, -floor);
+            // Under the sea means at least a block under, so no ground sits level with
+            // the water as loose one-block islands.
+            let below = (self.sea_level - self.min_y).max(1) as f32;
+            let floor = (floor + uneven).min(-0.6 / below);
+            self.ocean_at_edges(x, z, floor)
         }
+    }
+
+    /// Over the last stretch before the map's edge, the sea floor comes to the depth of the
+    /// endless ocean the game makes past the map (18 blocks down), so nothing shows where
+    /// the map stops.
+    fn ocean_at_edges(&self, x: f32, z: f32, e: f32) -> f32 {
+        let below = (self.sea_level - self.min_y).max(1) as f32;
+        let ocean = -(OCEAN_DEPTH / below).min(1.0);
+        let t = self.edge_share(x, z);
+        let t = smoothstep(0.45, 1.0, t);
+        e + (ocean - e) * t
+    }
+
+    /// How close a column is to the map's edge, 0 far in to 1 at the edge, over a stretch
+    /// that wobbles a little.
+    fn edge_share(&self, x: f32, z: f32) -> f32 {
+        let (w, l) = (self.width as f32, self.length as f32);
+        let margin = (w.min(l) * 0.12).clamp(8.0, 320.0);
+        let d = x.min(w - x).min(z).min(l - z).max(0.0);
+        let near = (d / margin).min(1.0);
+        let wobble =
+            0.4 * near * (1.0 - near) * 4.0 * fbm(x / margin, z / margin, self.seed ^ 0x5e, 3);
+        1.0 - smoothstep(0.0, 1.0, (near + wobble).clamp(0.0, 1.0))
     }
 
     /// How much mountains rise at a column, from where they should go.
@@ -785,6 +833,30 @@ impl Landscape {
     }
 
     /// Flat-topped hills with cliff sides on the land outside the mountains.
+    /// Flat shelves of land at different heights, in patches: the land's slope is bent into
+    /// broad flat steps with short slopes between them. Left off the shore, so beaches
+    /// stay as they are, and off the mountains, so peaks keep their shape.
+    fn shelves(&self, x: f32, z: f32, e: f32) -> f32 {
+        let amount = self.levels.clamp(0.0, 1.0);
+        if amount <= 0.0 || e <= 0.01 {
+            return e;
+        }
+        let seed = self.seed ^ 0x5e1f;
+        let patch = smoothstep(-0.6, 0.15, fbm(x / 520.0, z / 520.0, seed, 3));
+        let k =
+            amount.sqrt() * patch * smoothstep(0.01, 0.05, e) * (1.0 - smoothstep(0.45, 0.75, e));
+        if k <= 0.0 {
+            return e;
+        }
+        // Steps of about 7 to 16 blocks, their edges wandering off the contours.
+        let range = (self.max_y - self.sea_level).max(1) as f32;
+        let step = (7.0 + 9.0 * (0.5 + 0.5 * fbm(x / 900.0, z / 900.0, seed ^ 1, 2))) / range;
+        let wander = 0.45 * fbm(x / 140.0, z / 140.0, seed ^ 2, 3);
+        let t = e / step + wander;
+        let stepped = (t.floor() + smoothstep(0.68, 0.97, t.fract()) - wander) * step;
+        e + (stepped - e) * k
+    }
+
     fn mesas(&self, x: f32, z: f32, e: f32, rise: f32) -> f32 {
         let amount = self.plateaus.clamp(0.0, 1.0);
         if amount <= 0.0 || e <= 0.03 {
@@ -815,7 +887,10 @@ impl Landscape {
         );
         let n = fbm(wx / scale, wz / scale, seed, 3).abs();
         let width = 4.0 + 14.0 * self.river_width.clamp(0.0, 1.0);
-        let w = width / scale * 0.9;
+        // Near the sea the mouth opens wider, so no thin spit of land is left curling
+        // between the river and the sea.
+        let mouth = 1.0 + 2.0 * (1.0 - smoothstep(0.0, 0.025, e));
+        let w = width / scale * 0.9 * mouth;
         // The channel, cut a little under the sea, and the low valley round it.
         let bed = -0.02;
         // Through high land the banks widen, so the river runs in a valley rather than a
@@ -829,13 +904,7 @@ impl Landscape {
     /// no island is cut off by the border and every coast ends on a beach. The stretch
     /// wobbles a little so coasts near the edge don't run straight along it.
     fn fade_at_edges(&self, x: f32, z: f32, e: f32) -> f32 {
-        let (w, l) = (self.width as f32, self.length as f32);
-        let margin = (w.min(l) * 0.12).clamp(8.0, 320.0);
-        let d = x.min(w - x).min(z).min(l - z).max(0.0);
-        let near = (d / margin).min(1.0);
-        let wobble =
-            0.4 * near * (1.0 - near) * 4.0 * fbm(x / margin, z / margin, self.seed ^ 0x5e, 3);
-        let t = 1.0 - smoothstep(0.0, 1.0, (near + wobble).clamp(0.0, 1.0));
+        let t = self.edge_share(x, z);
         e - t * (e + 0.2).max(0.0)
     }
 

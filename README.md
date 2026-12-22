@@ -50,7 +50,9 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
    - **Water:** how many lakes and how big (lakes sit in hollows, mountain lakes too, with
      their water above the sea); how many rivers and how wide; a shallow or deep sea floor.
    - **Land shape:** how much flat land; plateaus and mesas; where the mountains go (the
-     middle, the coast, scattered or one long spine); valley depth.
+     middle, the coast, scattered or one long spine); valley depth; land levels (flat
+     shelves of land at different heights here and there, between the coast and the
+     mountains).
    - **Painting:** paints the new map as it is made, with sliders for sand by the water,
      forests on the lower hills (oak and birch low down, spruce higher), bare stone on
      steep and high ground, and how far down snow comes. **Dry land** paints red sand,

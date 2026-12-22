@@ -881,3 +881,24 @@ fn an_exported_world_opens_back_as_the_same_land() {
     assert!(open_world::open_world(&base.join("not.zip")).is_err());
     fs::remove_dir_all(&base).unwrap();
 }
+
+#[test]
+fn the_sea_floor_meets_the_endless_ocean_at_the_edge() {
+    let settings = Settings {
+        beyond: bedrock::Beyond::Ocean,
+        ..Settings::default()
+    };
+    let mut p = Project::flat(settings, 256, 256, 50.0).unwrap();
+    let grid = p.grid().unwrap();
+    let at = |x: usize, z: usize| grid.heights[z * grid.width + x];
+    // The last column is the ocean's floor, 18 under the sea; far in it is left alone.
+    assert_eq!(at(0, 128), 62 - 18);
+    assert_eq!(at(128, 0), 62 - 18);
+    assert_eq!(at(128, 128), 50);
+    assert!(at(20, 128) < 50 && at(20, 128) > 44);
+    assert!(!grid.terrain.is_empty() && grid.terrain[128 * grid.width] > 0);
+    // Without the ocean past the edge, nothing changes.
+    let mut void = Project::flat(Settings::default(), 256, 256, 50.0).unwrap();
+    let grid = void.grid().unwrap();
+    assert_eq!(grid.heights[128 * grid.width], 50);
+}

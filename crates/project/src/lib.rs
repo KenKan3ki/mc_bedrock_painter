@@ -1091,7 +1091,81 @@ impl Project {
                 .collect(),
         };
         self.clear_under_structures(&mut grid);
+        if self.settings.beyond == bedrock::Beyond::Ocean {
+            let bounds = self.ground_bounds()?;
+            self.meet_the_ocean(&mut grid, bounds);
+        }
         Ok(grid)
+    }
+
+    /// The smallest rectangle holding every column with ground, as the lowest and highest
+    /// x and z. Only the tiles along the export area's sides are read.
+    pub fn ground_bounds(&mut self) -> Result<(i32, i32, i32, i32)> {
+        let area = self.export_area()?;
+        let t = TILE as i32;
+        let (tx0, tz0) = (area.x0 / t, area.z0 / t);
+        let (tx1, tz1) = (
+            tx0 + (area.width / TILE) as i32 - 1,
+            tz0 + (area.height / TILE) as i32 - 1,
+        );
+        let mut b = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
+        for (tx, tz) in self.tile_keys() {
+            if tx != tx0 && tx != tx1 && tz != tz0 && tz != tz1 {
+                continue;
+            }
+            let Some(tile) = self.tile((tx, tz))? else {
+                continue;
+            };
+            for lz in 0..TILE {
+                for lx in 0..TILE {
+                    if tile.raw_height(lx, lz) != tile::VOID {
+                        let (x, z) = (tx * t + lx as i32, tz * t + lz as i32);
+                        b = (b.0.min(x), b.1.max(x), b.2.min(z), b.3.max(z));
+                    }
+                }
+            }
+        }
+        Ok(b)
+    }
+
+    /// With the endless ocean past the map, brings the sea floor near the map's edge down
+    /// or up to the ocean's sand floor, 18 blocks under the sea, so no step or straight line
+    /// shows where the map stops. Land at the edge is left as it is.
+    fn meet_the_ocean(&self, grid: &mut Grid, (bx0, bx1, bz0, bz1): (i32, i32, i32, i32)) {
+        const BAND: i32 = 40;
+        const OCEAN_DEPTH: i32 = 18;
+        let sea = self.settings.sea_level;
+        let floor = sea - OCEAN_DEPTH;
+        let sand = terrain::paint::TERRAINS
+            .iter()
+            .position(|t| t.name == "Sand")
+            .map_or(0, |i| i as u8 + 1);
+        let (w, h) = (grid.width, grid.height);
+        for pz in 0..h {
+            for px in 0..w {
+                let i = pz * w + px;
+                let top = grid.heights[i];
+                if top == Grid::VOID || top >= sea {
+                    continue;
+                }
+                let (x, z) = (grid.x0 + px as i32, grid.z0 + pz as i32);
+                let d = (x - bx0).min(bx1 - x).min(z - bz0).min(bz1 - z);
+                if d >= BAND {
+                    continue;
+                }
+                let t = 1.0 - d.max(0) as f32 / BAND as f32;
+                let t = t * t * (3.0 - 2.0 * t);
+                grid.heights[i] = (top as f32 + (floor - top) as f32 * t).round() as i32;
+                if t > 0.5 && sand > 0 {
+                    if grid.terrain.is_empty() {
+                        grid.terrain = vec![0; w * h];
+                    }
+                    if grid.terrain[i] == 0 {
+                        grid.terrain[i] = sand;
+                    }
+                }
+            }
+        }
     }
 
     /// Builds the Bedrock world: the terrain, then the structures over it.

@@ -97,6 +97,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 beach: 0.5,
                 sea_floor: 0.25,
                 mountains: 0.45,
+                levels: 0.3,
                 ..d()
             },
             paint: AutoPaint { sand: 0.6, ..p() },
@@ -115,6 +116,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 sea_floor: 0.15,
                 mountains: 0.1,
                 roughness: 0.3,
+                levels: 0.1,
                 ..d()
             },
             paint: AutoPaint {
@@ -139,6 +141,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 place: Place::Coast,
                 valleys: 0.85,
                 flat: 0.2,
+                levels: 0.5,
                 ..d()
             },
             paint: AutoPaint {
@@ -161,6 +164,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 mountain_shape: 0.75,
                 valleys: 0.7,
                 flat: 0.35,
+                levels: 0.45,
                 ..d()
             },
             paint: AutoPaint {
@@ -184,6 +188,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 beach: 0.2,
                 sea_floor: 0.8,
                 mountains: 0.9,
+                levels: 0.3,
                 ..d()
             },
             paint: AutoPaint {
@@ -206,6 +211,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 river_width: 0.6,
                 lakes: 0.3,
                 roughness: 0.3,
+                levels: 0.55,
                 ..d()
             },
             paint: AutoPaint {
@@ -226,6 +232,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 mountains: 0.3,
                 roughness: 0.4,
                 rivers: 0.2,
+                levels: 0.2,
                 ..d()
             },
             paint: AutoPaint {
@@ -271,20 +278,31 @@ pub(crate) fn paint_band(
     let level = |px: usize, row: usize| water[row * w + px].unwrap_or(land.sea_level);
     let wet = |px: usize, row: usize| top(px, row) < level(px, row);
     let reach = auto.sand_reach();
-    // Each row's distance along it to the nearest water, capped past the reach.
+    // Each row's distance along it to the nearest water, capped past the reach, and the
+    // level of that water (the sea's or a lake's).
     let cap = reach + 1;
-    let along: Vec<Vec<i32>> = (0..rows)
+    let along: Vec<Vec<(i32, i32)>> = (0..rows)
         .map(|row| {
-            let mut d = vec![cap; w];
-            let mut last = cap;
+            let mut d = vec![(cap, land.sea_level); w];
+            let mut last = (cap, land.sea_level);
             for (px, d) in d.iter_mut().enumerate() {
-                last = if wet(px, row) { 0 } else { (last + 1).min(cap) };
+                last = if wet(px, row) {
+                    (0, level(px, row))
+                } else {
+                    ((last.0 + 1).min(cap), last.1)
+                };
                 *d = last;
             }
-            last = cap;
+            last = (cap, land.sea_level);
             for (px, d) in d.iter_mut().enumerate().rev() {
-                last = if wet(px, row) { 0 } else { (last + 1).min(cap) };
-                *d = (*d).min(last);
+                last = if wet(px, row) {
+                    (0, level(px, row))
+                } else {
+                    ((last.0 + 1).min(cap), last.1)
+                };
+                if last.0 < d.0 {
+                    *d = last;
+                }
             }
             d
         })
@@ -353,17 +371,26 @@ pub(crate) fn paint_band(
                 })
                 .max()
                 .unwrap_or(0);
-            // Sand: low ground close to water.
-            let shore = level(px, row).max(sea);
-            if reach > 0 && h <= shore + 1 + (4.0 * auto.sand) as i32 && slope < 3 {
-                let near = (-reach..=reach).any(|dz| {
+            // Sand: low ground close to water, a few blocks up from the sea but only a
+            // block up from a lake, so a lake shore has no beach climbing up in steps.
+            let nearest = (-reach..=reach)
+                .filter_map(|dz| {
                     let r = row as i32 + dz;
-                    r >= 0 && (r as usize) < rows && {
-                        let a = along[r as usize][px];
-                        a * a + dz * dz <= reach * reach
-                    }
-                });
-                if near {
+                    (r >= 0 && (r as usize) < rows).then(|| {
+                        let (a, l) = along[r as usize][px];
+                        (a * a + dz * dz, l)
+                    })
+                })
+                .filter(|&(d, _)| d <= reach * reach)
+                .min();
+            let shore = nearest.map_or(sea, |(_, l)| l.max(sea));
+            if reach > 0 && slope < 3 && nearest.is_some() {
+                let above = if shore > sea {
+                    1
+                } else {
+                    1 + (4.0 * auto.sand) as i32
+                };
+                if h <= shore + above && h >= shore {
                     project.set_layer(x, z, ground_layer, sand)?;
                     continue;
                 }

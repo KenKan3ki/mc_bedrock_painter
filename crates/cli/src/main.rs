@@ -89,6 +89,7 @@ LAND: [--seed N] [--size WxL] [--min-y Y] [--max-y Y] [--sea-level Y] [--roughne
       [--coast 0-1 (smooth to ragged)] [--beach 0-1] [--lakes 0-1] [--lake-size 0-1]
       [--rivers 0-1] [--river-width 0-1] [--sea-floor 0-1 (shallow to deep)] [--flat 0-1]
       [--plateaus 0-1] [--place middle|coast|scattered|spine] [--valleys 0-1]
+      [--levels 0-1 (flat shelves at different heights)]
       [--preset] [--auto-paint | --no-paint] [--sand 0-1] [--forests 0-1] [--cliffs 0-1] [--snow 0-1] [--dry]";
 
 /// Reads `--beyond`, if given.
@@ -572,6 +573,7 @@ fn landscape_options(args: &[String], kind: &str) -> Result<(Landscape, AutoPain
         plateaus: number(args, "--plateaus", d.plateaus)?,
         place,
         valleys: number(args, "--valleys", d.valleys)?,
+        levels: number(args, "--levels", d.levels)?,
     };
     land.check()?;
     let on = paint.on && !args.iter().any(|a| a == "--no-paint");

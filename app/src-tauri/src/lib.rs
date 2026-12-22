@@ -249,6 +249,7 @@ struct LandOptions {
     plateaus: f32,
     place: String,
     valleys: f32,
+    levels: f32,
 }
 
 impl LandOptions {
@@ -281,6 +282,7 @@ impl LandOptions {
             plateaus: self.plateaus,
             place: Place::from_name(&self.place).ok_or("unknown place for mountains")?,
             valleys: self.valleys,
+            levels: self.levels,
         };
         land.check()?;
         Ok(land)
@@ -315,6 +317,7 @@ impl LandOptions {
             plateaus: l.plateaus,
             place: l.place.name().into(),
             valleys: l.valleys,
+            levels: l.levels,
         }
     }
 }

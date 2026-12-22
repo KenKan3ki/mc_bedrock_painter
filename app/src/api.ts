@@ -208,6 +208,8 @@ export interface LandOptions {
   plateaus: number;
   place: "middle" | "coast" | "scattered" | "spine";
   valleys: number;
+  /** Flat shelves of land at different heights, 0 to 1. */
+  levels: number;
 }
 
 /** Painting done on a new map, each amount 0 to 1. */

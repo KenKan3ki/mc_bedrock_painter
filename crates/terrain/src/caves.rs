@@ -12,8 +12,8 @@
 //!   is strong. Painted at a cliff's foot or edge it leaves a roof sticking out over open
 //!   air; painted inland it makes a hidden room.
 //!
-//! Caves and caverns stay `cover` blocks under the surface (0 lets them break through),
-//! never reach the bedrock floor, and turn to lava at or below `lava_below`, like the
+//! Caves and caverns stay `cover` blocks under the surface and under the ground beside
+//! each column (0 lets them break through), never reach the bedrock floor, and turn to lava at or below `lava_below`, like the
 //! game's deepest caves. Tunnels are wide and wind up and down; caverns are big rooms
 //! with the odd stone pillar.
 //!
@@ -173,7 +173,14 @@ impl CaveSettings {
         } else {
             self.cover.max(0)
         };
-        let roof = top - cover;
+        // The cover counts from the lowest ground beside the column too, so caves don't
+        // open as small holes in the side of a cliff or canyon wall. A cover of 0 still
+        // lets them break through anywhere.
+        let roof = if cover > 0 && lowest_around > MIN_Y {
+            top.min(lowest_around) - cover
+        } else {
+            top - cover
+        };
         let [tunnels, caverns, chasms, overhangs] = amounts.map(|a| f32::from(a) / 255.0);
         let shore = self.shore(x, z, floor, tunnels, caverns);
         // Lakes hold their water in a basin: no other hollow cuts through it.

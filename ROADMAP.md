@@ -191,6 +191,20 @@ Ideas suggested while building, worked on after the phases above.
   view. Dec 19 after John's screenshot: lake shores follow the land with bays and points (no
   round cut with sheer walls), rivers no longer cut a channel through a lake bed, and rivers
   through high land run in a valley instead of a slot.
+- **Done Dec 22, 2026.** Map edge: "Could you make the transition of the edge of the map more
+  seamless" (Suggested Dec 22, 2026, from in-game photos). New maps bring the sea floor down
+  to the endless ocean's sand floor (18 under the sea) at the edge, and with "Endless ocean"
+  past the map every export does the same for any project's sea floor near the edge, in
+  sand. Land that reaches the edge is left as it is.
+- **Done Dec 22, 2026.** More land at different heights: "More land here and there with
+  different elevation levels" (Suggested Dec 22, 2026). New **Land levels** slider in New >
+  Generate > Land shape: flat shelves of land at different heights in patches between the
+  coast and the mountains.
+- **Done Dec 22, 2026.** From the same photos: no more loose one-block islands at sea or lake
+  level; lakes get a narrow strip of sand (mountain lakes too) instead of steps of sand;
+  river mouths open wider so no thin hooked spit is left; a little unevenness on gentle sea
+  floors breaks up long straight bands of steps; caves keep their cover under the lower
+  ground beside them, so they no longer open as small holes in cliff and canyon walls.
 - **Done Dec 18, 2026.** Recheck resource amounts against Bedrock's own: at 100% ores, diorite, granite and
   andesite pockets and amethyst geodes still feel more common than in a vanilla world.
   (Suggested Dec 18, 2026) Checked against the Minecraft Wiki's ore tables: the veins per
