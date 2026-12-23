@@ -44,13 +44,21 @@ jobs:
           - os: windows-latest
             name: windows
             tauri-args: --bundles nsis
-          # GitHub's Apple Silicon machines are often full (jobs waited 15 minutes and were
-          # cancelled), so an Intel Mac builds the Apple Silicon (M1 and newer) app.
+          # GitHub's Mac machines are often all busy: a job that gets none in 15 minutes is
+          # cancelled ("not acquired by Runner"). So three kinds of Mac each try to build the
+          # same Apple Silicon (M1 and newer) app, and any one that finishes is enough. The
+          # Intel Mac builds it for Apple Silicon; the other two are Apple Silicon Macs.
           - os: macos-15-intel
             name: macos
             rust-targets: aarch64-apple-darwin
             cargo-args: --target aarch64-apple-darwin
             tauri-args: --target aarch64-apple-darwin --bundles app,dmg
+          - os: macos-15
+            name: macos-from-macos-15
+            tauri-args: --bundles app,dmg
+          - os: macos-14
+            name: macos-from-macos-14
+            tauri-args: --bundles app,dmg
           - os: ubuntu-22.04
             name: linux
             tauri-args: --bundles deb,appimage
@@ -84,6 +92,7 @@ jobs:
             target/release/bundle/deb/*.deb
             target/release/bundle/appimage/*.AppImage
             target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+            target/release/bundle/dmg/*.dmg
           if-no-files-found: error
           retention-days: 7
       # The command-line tool on its own, so the app download holds only the app. On a Mac,

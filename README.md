@@ -15,10 +15,13 @@ command-line tool turns heightmap images into terrain.
 ### Download
 
 Every push builds the app for Windows, Mac and Linux. On GitHub, open **Actions**, pick the
-newest green **CI** run, and download from **Artifacts** at the bottom:
+newest **CI** run with a green tick on its build jobs, and download from **Artifacts** at the bottom:
 
 - **bedrock-painter-windows**: the installer (`Bedrock Painter_…_x64-setup.exe`)
-- **bedrock-painter-macos**: a `.dmg` that runs on Intel and Apple Silicon Macs
+- **bedrock-painter-macos**: a `.dmg` for Apple Silicon Macs (M1 and newer). GitHub's Mac
+  machines are often busy, so three kinds of Mac try to build it; you may see it as
+  **bedrock-painter-macos-from-macos-15** or **-from-macos-14** instead. They're the same app, so
+  any one of them is fine
 - **bedrock-painter-linux**: a `.deb` and an `.AppImage`
 
 The `bpaint` command-line tool is a separate download, **bpaint-command-line-…**; it runs in a
