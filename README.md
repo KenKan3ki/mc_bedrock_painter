@@ -19,9 +19,9 @@ newest **CI** run with a green tick on its build jobs, and download from **Artif
 
 - **bedrock-painter-windows**: the installer (`Bedrock Painter_…_x64-setup.exe`)
 - **bedrock-painter-macos**: a `.dmg` for Apple Silicon Macs (M1 and newer). GitHub's Mac
-  machines are often busy, so two kinds of Mac try to build it; you may see it as
-  **bedrock-painter-macos-from-macos-15** instead. They're the same app, so
-  any one of them is fine
+  machines are often busy; when none is free for 15 minutes the Mac build is cancelled, and
+  the **Retry the Mac build** workflow starts it again (up to 8 tries) until one is free, so
+  the run turns green a little later
 - **bedrock-painter-linux**: a `.deb` and an `.AppImage`
 
 The `bpaint` command-line tool is a separate download, **bpaint-command-line-…**; it runs in a
