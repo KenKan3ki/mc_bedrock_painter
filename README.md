@@ -24,6 +24,19 @@ newest **CI** run with a green tick on its build jobs, and download from **Artif
   the run turns green a little later
 - **bedrock-painter-linux**: a `.deb` and an `.AppImage`
 
+**Build it on your own Mac instead.** When GitHub has no Mac free, paste this one line into
+Terminal (Applications > Utilities > Terminal) on an Apple Silicon Mac:
+
+```
+curl -fsSL https://raw.githubusercontent.com/KenKan3ki/mc_bedrock_painter/main/scripts/build-mac.sh | bash
+```
+
+The first time it installs Apple's command line tools (a window asks; click Install, then
+paste the line again), Rust and Node, all in your own user folder, and the build takes 10 to
+15 minutes. After that the same line downloads the newest code and rebuilds in a few minutes.
+It puts **Bedrock Painter** in your Applications folder and shows it in Finder. An app you
+build yourself opens without the Open Anyway step.
+
 The `bpaint` command-line tool is a separate download, **bpaint-command-line-…**; it runs in a
 terminal, so open the app itself, not `bpaint`, to paint. The builds aren't signed yet, so the
 first time: on a Mac, open the app, then go to System Settings > Privacy & Security and choose
