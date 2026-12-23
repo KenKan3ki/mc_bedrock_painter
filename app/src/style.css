@@ -256,3 +256,8 @@ button.danger { color: var(--error); }
 .preset-item output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 #preset-items:empty::before { content: "Nothing else yet. Press Add."; }
 #preset-delete { margin-right: auto; }
+#climate-dialog { width: 360px; }
+#climate-preview { display: block; width: 100%; height: auto; margin: 8px 0; border-radius: 6px; background: #1f3a5c; }
+#climate-dialog .slider { margin-bottom: 6px; }
+#climate-dialog .brush-actions { align-items: flex-end; }
+#climate-reroll { flex: 0 0 auto; }

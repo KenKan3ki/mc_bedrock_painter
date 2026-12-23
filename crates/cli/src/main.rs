@@ -91,7 +91,9 @@ LAND: [--seed N] [--size WxL] [--min-y Y] [--max-y Y] [--sea-level Y] [--roughne
       [--plateaus 0-1] [--place middle|coast|scattered|spine] [--valleys 0-1]
       [--levels 0-1 (flat shelves at different heights)]
       [--ledges 0-1 (ledges up the mountains)]
-      [--preset] [--auto-paint | --no-paint] [--sand 0-1] [--forests 0-1] [--cliffs 0-1] [--snow 0-1] [--dry]";
+      [--preset] [--auto-paint | --no-paint] [--sand 0-1] [--forests 0-1] [--cliffs 0-1] [--snow 0-1] [--dry]
+      [--biomes (biomes from a climate)] [--temperature 0-1] [--wetness 0-1]
+      [--climate-size 0-1] [--cooling 0-1 (how much colder high ground is)]";
 
 /// Reads `--beyond`, if given.
 fn beyond(args: &[String]) -> Result<Option<Beyond>, String> {
@@ -589,6 +591,14 @@ fn landscape_options(args: &[String], kind: &str) -> Result<(Landscape, AutoPain
             true
         } else {
             paint.dry
+        },
+        biomes: project::climate::Biomes {
+            on: paint.biomes.on || args.iter().any(|a| a == "--biomes"),
+            temperature: number(args, "--temperature", paint.biomes.temperature)?,
+            wetness: number(args, "--wetness", paint.biomes.wetness)?,
+            size: number(args, "--climate-size", paint.biomes.size)?,
+            cooling: number(args, "--cooling", paint.biomes.cooling)?,
+            seed: paint.biomes.seed,
         },
     };
     Ok((land, paint))

@@ -239,6 +239,28 @@ export interface AutoPaint {
   cliffs: number;
   snow: number;
   dry: boolean;
+  biomes: Biomes;
+}
+
+/** Biomes from a climate: a temperature and a wetness map pick the biome at each place. */
+export interface Biomes {
+  on: boolean;
+  /** 0 cold to 1 hot. */
+  temperature: number;
+  /** 0 dry to 1 wet. */
+  wetness: number;
+  /** 0 small to 1 huge climate areas. */
+  size: number;
+  /** How much colder high ground is, 0 to 1. */
+  cooling: number;
+  /** The climate's pattern; 0 follows the map's. */
+  seed: number;
+}
+
+export interface ClimatePreview {
+  width: number;
+  length: number;
+  rgba: number[];
 }
 
 export interface LandPreset {
@@ -255,6 +277,8 @@ export interface LandPreview {
   heights: number[];
   /** The y of lake water above the sea in each cell, or null. */
   lakes: (number | null)[];
+  /** With biomes from a climate on, biome colours in RGBA (see-through over water). */
+  biomes: number[] | null;
 }
 
 export interface ExportReport {
@@ -420,6 +444,10 @@ export const api = {
   setBrush: (id: string, fade: Fade, angle: number) => invoke<void>("set_brush", { id, fade, angle }),
   setLimit: (limit: Limit) => invoke<void>("set_limit", { limit }),
   clearSelection: () => invoke<[number, number][]>("clear_selection"),
+  /** Paints the open map's biomes from a climate, as one undo step; gives the tiles changed. */
+  paintClimate: (biomes: Biomes, groundAndTrees: boolean) =>
+    invoke<[number, number][]>("paint_climate", { biomes, groundAndTrees }),
+  climatePreview: (biomes: Biomes, size: number) => invoke<ClimatePreview>("climate_preview", { biomes, size }),
   /** Adds a PNG brush and returns its id. */
   addBrush: (path: string) => invoke<string>("add_brush", { path }),
   removeBrush: (id: string) => invoke<void>("remove_brush", { id }),
@@ -484,8 +512,8 @@ export const api = {
     invoke<ExportReport>("export_world", { path, format, zipFolder }),
   /** Saves the ground height as a 16-bit PNG; gives the y of black and white. */
   exportHeightmap: (path: string) => invoke<[number, number]>("export_heightmap", { path }),
-  landscapePreview: (land: LandOptions, size: number) =>
-    invoke<LandPreview>("landscape_preview", { land, size }),
+  landscapePreview: (land: LandOptions, size: number, paint: AutoPaint | null = null) =>
+    invoke<LandPreview>("landscape_preview", { land, size, paint }),
   landPresets: () => invoke<LandPreset[]>("land_presets"),
   newGenerated: (land: LandOptions, paint: AutoPaint, name: string, snowLine: number | null) =>
     invoke<Info>("new_generated", { land, paint, name, snowLine }),

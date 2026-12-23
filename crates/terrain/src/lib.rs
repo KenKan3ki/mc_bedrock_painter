@@ -11,6 +11,7 @@
 //! - [`island`]: draws a test island heightmap, so the tool can be tried without one
 
 pub mod caves;
+pub mod climate;
 pub mod decor;
 pub mod erode;
 pub mod generate;

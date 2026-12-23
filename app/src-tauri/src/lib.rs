@@ -334,13 +334,30 @@ struct LandPreview {
     heights: Vec<i16>,
     /// The y of lake water above the sea in each cell, or none.
     lakes: Vec<Option<i16>>,
+    /// With biomes from a climate on, the biome colours in RGBA, see-through over water.
+    biomes: Option<Vec<u8>>,
 }
 
 /// A quick look at a made-up landscape, at most `size` cells across.
 #[tauri::command(async)]
-fn landscape_preview(land: LandOptions, size: usize) -> Result<LandPreview, String> {
-    let (width, length, heights, water) =
-        land.landscape()?.preview_with_water(size.clamp(16, 1024));
+fn landscape_preview(
+    land: LandOptions,
+    size: usize,
+    paint: Option<AutoPaint>,
+) -> Result<LandPreview, String> {
+    let landscape = land.landscape()?;
+    let (width, length, heights, water) = landscape.preview_with_water(size.clamp(16, 1024));
+    let biomes = paint.filter(|p| p.on && p.biomes.on).map(|p| {
+        project::climate::preview_colours(
+            &p.biomes.climate(landscape.seed),
+            (landscape.width, landscape.length),
+            (width, length),
+            &heights,
+            &water,
+            landscape.sea_level,
+            p.snow_line(&landscape),
+        )
+    });
     Ok(LandPreview {
         width,
         length,
@@ -349,6 +366,7 @@ fn landscape_preview(land: LandOptions, size: usize) -> Result<LandPreview, Stri
             .iter()
             .map(|&w| (!w.is_nan()).then_some(w as i16))
             .collect(),
+        biomes,
     })
 }
 
@@ -1044,6 +1062,58 @@ fn clear_selection(state: State<'_, Shared>) -> Result<Vec<[i32; 2]>, String> {
         let tiles = p.clear_selection().map_err(|e| e.to_string())?;
         Ok(tiles.into_iter().map(|(x, z)| [x, z]).collect())
     })
+}
+
+/// Paints the map's biomes from a climate, and with `ground_and_trees` its ground, trees
+/// and plants too, as one undo step. Returns the tiles that changed.
+#[tauri::command]
+async fn paint_climate(
+    state: State<'_, Shared>,
+    biomes: project::climate::Biomes,
+    ground_and_trees: bool,
+) -> Result<Vec<[i32; 2]>, String> {
+    let shared = state.inner().clone();
+    background(move || {
+        with_project(&shared, |p| {
+            let seed = p.settings.caves.seed.max(1);
+            let tiles = p
+                .paint_climate(&biomes.climate(seed), ground_and_trees)
+                .map_err(|e| e.to_string())?;
+            Ok(tiles.into_iter().map(|(x, z)| [x, z]).collect())
+        })
+    })
+    .await
+}
+
+#[derive(Serialize)]
+struct ClimatePreview {
+    width: usize,
+    length: usize,
+    rgba: Vec<u8>,
+}
+
+/// A small picture of the biomes a climate would paint on the open map.
+#[tauri::command]
+async fn climate_preview(
+    state: State<'_, Shared>,
+    biomes: project::climate::Biomes,
+    size: usize,
+) -> Result<ClimatePreview, String> {
+    let shared = state.inner().clone();
+    background(move || {
+        with_project(&shared, |p| {
+            let seed = p.settings.caves.seed.max(1);
+            let (width, length, rgba) = p
+                .climate_preview(&biomes.climate(seed), size.clamp(16, 512))
+                .map_err(|e| e.to_string())?;
+            Ok(ClimatePreview {
+                width,
+                length,
+                rgba,
+            })
+        })
+    })
+    .await
 }
 
 /// Adds a PNG as a picture brush, keeping a copy so it is there next time. Returns its id.
@@ -1915,6 +1985,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             set_limit,
             clear_selection,
+            paint_climate,
+            climate_preview,
             pick_pack_folder,
             scatter,
             scatter_colours,

@@ -23,6 +23,10 @@ pub struct AutoPaint {
     /// stone, and acacia in place of forests.
     #[serde(default)]
     pub dry: bool,
+    /// Biomes, ground, trees and plants from a temperature and wetness map, in place of
+    /// the forests and dry land above.
+    #[serde(default)]
+    pub biomes: crate::climate::Biomes,
 }
 
 impl Default for AutoPaint {
@@ -34,6 +38,7 @@ impl Default for AutoPaint {
             cliffs: 0.4,
             snow: 0.5,
             dry: false,
+            biomes: crate::climate::Biomes::default(),
         }
     }
 }
@@ -46,6 +51,14 @@ impl AutoPaint {
         cliffs: 0.0,
         snow: 0.5,
         dry: false,
+        biomes: crate::climate::Biomes {
+            on: false,
+            temperature: 0.5,
+            wetness: 0.5,
+            size: 0.5,
+            cooling: 0.5,
+            seed: 0,
+        },
     };
 
     /// The y snow starts at for this landscape: at 0.5 the usual line, three quarters of
@@ -241,6 +254,26 @@ pub fn land_presets() -> Vec<LandPreset> {
                 cliffs: 0.5,
                 snow: 0.0,
                 dry: true,
+                ..p()
+            },
+        },
+        LandPreset {
+            id: "biomes",
+            name: "Continent of biomes",
+            land: Landscape {
+                kind: Kind::Continent,
+                mountains: 0.55,
+                lakes: 0.4,
+                rivers: 0.4,
+                levels: 0.0,
+                ..d()
+            },
+            paint: AutoPaint {
+                biomes: crate::climate::Biomes {
+                    on: true,
+                    size: 0.35,
+                    ..Default::default()
+                },
                 ..p()
             },
         },

@@ -7,6 +7,7 @@ import {
   BRUSH_THUMB,
   errorText,
   type Beyond,
+  type Biomes,
   type BrushItem,
   type Dab,
   type ErodeRequest,
@@ -276,6 +277,7 @@ function setTool(t: Tool) {
   $("object-actions").hidden = t !== "trees" && t !== "scatter";
   $("preset-actions").hidden = t !== "presets";
   $("cave-actions").hidden = t !== "caves";
+  $("biome-actions").hidden = t !== "biome";
   $("resource-actions").hidden = t !== "resources";
   $("structure-panel").hidden = t !== "structure";
   $("brush-settings").hidden = t === "structure";
@@ -389,6 +391,80 @@ $("clear-selection").addEventListener("click", () => {
   queue(async () => {
     const changed = await api.clearSelection();
     map.invalidate(changed);
+    update(await api.info());
+  });
+});
+// Biomes over the whole map from a climate, with a picture that redraws as the sliders move.
+const CLIMATE_WORDS: Record<string, [string, string] | null> = {
+  temp: ["Cold", "Hot"],
+  wet: ["Dry", "Wet"],
+  size: ["Small", "Huge"],
+  cooling: null,
+};
+function climateValue(name: string): number {
+  return Number($<HTMLInputElement>(`climate-${name}`).value) / 100;
+}
+function climateBiomes(): Biomes {
+  return {
+    on: true,
+    temperature: climateValue("temp"),
+    wetness: climateValue("wet"),
+    size: climateValue("size"),
+    cooling: climateValue("cooling"),
+    seed: Math.max(1, Math.floor(Number($<HTMLInputElement>("climate-seed").value)) || 1),
+  };
+}
+function showClimateWords() {
+  for (const [name, ends] of Object.entries(CLIMATE_WORDS)) {
+    const v = Number($<HTMLInputElement>(`climate-${name}`).value);
+    $(`climate-${name}-out`).textContent = ends && v <= 10 ? ends[0] : ends && v >= 90 ? ends[1] : v === 0 ? "None" : String(v);
+  }
+}
+let climateTimer = 0;
+let climateAsked = 0;
+function showClimatePreview() {
+  showClimateWords();
+  window.clearTimeout(climateTimer);
+  climateTimer = window.setTimeout(async () => {
+    const ask = ++climateAsked;
+    try {
+      const p = await api.climatePreview(climateBiomes(), 300);
+      if (ask !== climateAsked) return;
+      $("climate-error").textContent = "";
+      const small = document.createElement("canvas");
+      small.width = p.width;
+      small.height = p.length;
+      small.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(p.rgba), p.width, p.length), 0, 0);
+      const canvas = $<HTMLCanvasElement>("climate-preview");
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#1f3a5c";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const k = Math.min(canvas.width / p.width, canvas.height / p.length);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(small, (canvas.width - p.width * k) / 2, (canvas.height - p.length * k) / 2, p.width * k, p.length * k);
+    } catch (e) {
+      $("climate-error").textContent = errorText(e);
+    }
+  }, 150);
+}
+for (const name of Object.keys(CLIMATE_WORDS)) $(`climate-${name}`).addEventListener("input", showClimatePreview);
+$("climate-seed").addEventListener("input", showClimatePreview);
+$("climate-reroll").addEventListener("click", () => {
+  $<HTMLInputElement>("climate-seed").value = String(1 + Math.floor(Math.random() * 1_000_000));
+  showClimatePreview();
+});
+$("climate-open").addEventListener("click", () => {
+  if (!info) return;
+  showClimatePreview();
+  $<HTMLDialogElement>("climate-dialog").showModal();
+});
+$("climate-form").addEventListener("submit", (e) => {
+  if ((e as SubmitEvent).submitter?.id !== "climate-apply") return;
+  const biomes = climateBiomes();
+  const all = $<HTMLInputElement>("climate-all").checked;
+  queue(async () => {
+    const changed = await withBusy("Painting biomes…", () => api.paintClimate(biomes, all));
+    if (changed) map.invalidate(changed);
     update(await api.info());
   });
 });
@@ -1073,7 +1149,7 @@ newForm.querySelectorAll<HTMLInputElement>("input[name=kind]").forEach((r) =>
 
 // The finer generator settings, as sliders (0 to 100) in folding groups.
 type GenSlider = { name: string; label: string; tip: string; ends?: [string, string] };
-const GEN_GROUPS: { title: string; sliders: GenSlider[]; extra?: "counts" | "place" | "paint" }[] = [
+const GEN_GROUPS: { title: string; sliders: GenSlider[]; extra?: "counts" | "place" | "paint" | "climate" }[] = [
   {
     title: "Islands and coast",
     extra: "counts",
@@ -1115,6 +1191,16 @@ const GEN_GROUPS: { title: string; sliders: GenSlider[]; extra?: "counts" | "pla
       { name: "paint_snow", label: "Snow", tip: "How far down the mountains the snow comes." },
     ],
   },
+  {
+    title: "Biomes from a climate",
+    extra: "climate",
+    sliders: [
+      { name: "climate_temp", label: "Temperature", tip: "Cold gives snowy plains and taiga, mild gives plains, forests and swamps, hot gives savanna, jungle, desert and badlands.", ends: ["Cold", "Hot"] },
+      { name: "climate_wet", label: "Wetness", tip: "Dry gives plains, savanna and desert; wet gives thick forests, swamps and jungle.", ends: ["Dry", "Wet"] },
+      { name: "climate_size", label: "Climate size", tip: "How big each area of one climate is: a few hundred blocks to a few thousand.", ends: ["Small", "Huge"] },
+      { name: "climate_cooling", label: "Colder up high", tip: "How much colder it gets up the mountains: taiga, then snowy slopes, then frozen peaks. 0 keeps mountains the same climate as the land around them." },
+    ],
+  },
 ];
 const ISLAND_COUNTS: Record<LandOptions["kind"], [number, number, number]> = {
   island: [1, 2, 6],
@@ -1151,6 +1237,13 @@ const ISLAND_COUNTS: Record<LandOptions["kind"], [number, number, number]> = {
       l.className = "check wide";
       l.innerHTML = `<input name="paint_on" type="checkbox" checked /> Paint the land as it is made`;
       l.title = "Paints sand, forests, stone and snow on the new map. You can paint over all of it after.";
+      grid.append(l);
+    }
+    if (g.extra === "climate") {
+      const l = document.createElement("label");
+      l.className = "check wide";
+      l.innerHTML = `<input name="climate_on" type="checkbox" /> Pick biomes from hot, cold, wet and dry areas`;
+      l.title = "Like a heightmap for weather: a temperature map and a wetness map over the land, colder up high. Each mix gives a biome, with its own ground, trees and plants. It takes the place of Forests and Dry land.";
       grid.append(l);
     }
     for (const sl of g.sliders) {
@@ -1206,7 +1299,11 @@ function updateGenFields() {
   const noIslands = kind === "mountains" || kind === "hills";
   for (const n of ["big_islands", "medium_islands", "small_islands", "spread"]) genInput(n).disabled = noIslands;
   const on = genInput("paint_on").checked;
-  for (const n of ["paint_sand", "paint_forests", "paint_cliffs", "paint_snow", "paint_dry"]) genInput(n).disabled = !on;
+  const climate = on && genInput("climate_on").checked;
+  genInput("climate_on").disabled = !on;
+  for (const n of ["paint_sand", "paint_cliffs", "paint_snow"]) genInput(n).disabled = !on;
+  for (const n of ["paint_forests", "paint_dry"]) genInput(n).disabled = !on || climate;
+  for (const n of ["climate_temp", "climate_wet", "climate_size", "climate_cooling"]) genInput(n).disabled = !climate;
 }
 function setIslandCounts(kind: LandOptions["kind"]) {
   ISLAND_COUNTS[kind].forEach((v, i) => {
@@ -1241,6 +1338,11 @@ function applyLandPreset(p: LandPreset) {
   setSlider("paint_forests", p.paint.forests);
   setSlider("paint_cliffs", p.paint.cliffs);
   setSlider("paint_snow", p.paint.snow);
+  genInput("climate_on").checked = p.paint.biomes.on;
+  setSlider("climate_temp", p.paint.biomes.temperature);
+  setSlider("climate_wet", p.paint.biomes.wetness);
+  setSlider("climate_size", p.paint.biomes.size);
+  setSlider("climate_cooling", p.paint.biomes.cooling);
   updateGenFields();
   showLandPreview();
 }
@@ -1262,6 +1364,7 @@ $("gen-preset").addEventListener("change", () => {
   updateGenFields();
 });
 genInput("paint_on").addEventListener("change", updateGenFields);
+genInput("climate_on").addEventListener("change", updateGenFields);
 
 function autoPaint(): AutoPaint {
   return {
@@ -1271,6 +1374,14 @@ function autoPaint(): AutoPaint {
     cliffs: num(newForm, "paint_cliffs") / 100,
     snow: num(newForm, "paint_snow") / 100,
     dry: genInput("paint_dry").checked,
+    biomes: {
+      on: genInput("climate_on").checked,
+      temperature: num(newForm, "climate_temp") / 100,
+      wetness: num(newForm, "climate_wet") / 100,
+      size: num(newForm, "climate_size") / 100,
+      cooling: num(newForm, "climate_cooling") / 100,
+      seed: 0,
+    },
   };
 }
 
@@ -1321,7 +1432,7 @@ async function drawLandPreview() {
   const ask = ++previewAsked;
   let p;
   try {
-    p = await api.landscapePreview(land, 220);
+    p = await api.landscapePreview(land, 220, autoPaint());
   } catch (e) {
     $("new-error").textContent = errorText(e);
     return;
@@ -1368,7 +1479,8 @@ async function drawLandPreview() {
               : dry
                 ? [160, 90, 60]
                 : [140, 125, 100];
-      c = base.map((v) => v * shade);
+      const b = p.biomes;
+      c = (b && b[i * 4 + 3] ? [b[i * 4], b[i * 4 + 1], b[i * 4 + 2]] : base).map((v) => v * shade);
     }
     img.data.set([c[0], c[1], c[2], 255], i * 4);
   }
@@ -1384,7 +1496,7 @@ async function drawLandPreview() {
   ctx.drawImage(small, (canvas.width - dw) / 2, (canvas.height - dl) / 2, dw, dl);
 }
 
-for (const name of ["land", "seed", "roughness", "mountains", "mountain_size", "mountain_shape", "gen_width", "gen_length", "gen_min", "gen_max", "gen_sea", "big_islands", "medium_islands", "small_islands", "place", "paint_on", "paint_dry", ...sliderSpec.keys()]) {
+for (const name of ["land", "seed", "roughness", "mountains", "mountain_size", "mountain_shape", "gen_width", "gen_length", "gen_min", "gen_max", "gen_sea", "big_islands", "medium_islands", "small_islands", "place", "paint_on", "paint_dry", "climate_on", ...sliderSpec.keys()]) {
   const el = newForm.elements.namedItem(name) as HTMLElement;
   el.addEventListener("input", showLandPreview);
   el.addEventListener("change", showLandPreview);

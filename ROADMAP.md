@@ -205,6 +205,17 @@ Ideas suggested while building, worked on after the phases above.
   noticeable" (Suggested Dec 23, 2026) Trees now grow one to a 5 x 5 square, trunks at least 3 blocks
   apart whatever their kind, your own trees included. Every paint tool highlights its paint:
   the map goes dark, paint shows bright with a light edge inside and a dark line outside.
+- **Done Dec 23, 2026.** Biomes from a climate: "whats missing is a way to easily add biomes like
+  mesa/snow/forests, is there something similar to a height map that can do smt like that? and
+  where its hotter it becomes, for example, a desert or smt tropical yk? could you make a generator
+  for that too?" (Suggested Dec 23, 2026) New > Generate > **Biomes from a climate**: temperature
+  and wetness maps over the land, colder up high, pick one of 29 biomes at each place, each with
+  its ground, trees and plants. Sliders for Temperature, Wetness, Climate size and Colder up high,
+  a live preview, and a ready-made **Continent of biomes**. Biome tool > **From a climate…** does
+  the same on a map you already have, as one undo step. CLI: `--biomes`, `--temperature`,
+  `--wetness`, `--climate-size`, `--cooling`.
+- Later: import a temperature or wetness map as a picture, like a heightmap, to draw the climate
+  yourself. (From the climate idea, Dec 23, 2026.)
 - **Done Dec 23, 2026.** Fewer stepped layers, as a choice: "no I feel like theres too many layers
   like that. what I circled is nice, Maybe make the layers a option at world gen?" (Suggested Dec
   23, 2026) Two sliders in New > Generate > Land shape, both at none to start: **Land levels**

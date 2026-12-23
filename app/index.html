@@ -63,6 +63,9 @@
             <button id="object-new" title="Make your own kind from one or more .mcstructure files">Your own…</button>
             <button id="object-edit" title="Change the picked kind of your own: its variants, how often each is picked, and how many" disabled>Edit…</button>
           </div>
+          <div class="brush-actions" id="biome-actions" hidden>
+            <button id="climate-open" title="Paint biomes over the whole map from hot, cold, wet and dry areas, with their ground, trees and plants">From a climate…</button>
+          </div>
           <div class="brush-actions" id="cave-actions" hidden>
             <button id="cave-settings" title="Depth, lava, the pattern, and caves under the whole map">Cave settings…</button>
           </div>
@@ -382,6 +385,37 @@
         <menu>
           <button value="cancel" formnovalidate>Cancel</button>
           <button value="ok" class="primary">Save</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="climate-dialog">
+      <form method="dialog" id="climate-form">
+        <h2>Biomes from a climate</h2>
+        <p class="hint">Like a heightmap for weather: a temperature map and a wetness map lie over your land,
+          and high ground is colder. Each mix gives a biome: snowy plains and taiga where it's cold,
+          plains, forests and swamps where it's mild, savanna, jungle, desert and badlands where it's hot.
+          Mountains get snowy slopes and peaks. Sand goes on the shores.</p>
+        <canvas id="climate-preview" width="300" height="220"></canvas>
+        <label class="slider"><span>Temperature <output id="climate-temp-out"></output></span>
+          <input id="climate-temp" type="range" min="0" max="100" value="50" /></label>
+        <label class="slider"><span>Wetness <output id="climate-wet-out"></output></span>
+          <input id="climate-wet" type="range" min="0" max="100" value="50" /></label>
+        <label class="slider"><span>Climate size <output id="climate-size-out"></output></span>
+          <input id="climate-size" type="range" min="0" max="100" value="50" /></label>
+        <label class="slider"><span>Colder up high <output id="climate-cooling-out"></output></span>
+          <input id="climate-cooling" type="range" min="0" max="100" value="50" /></label>
+        <div class="brush-actions">
+          <label class="field">Pattern number <input id="climate-seed" type="number" min="1" max="4294967295" value="1" /></label>
+          <button type="button" id="climate-reroll">New pattern</button>
+        </div>
+        <label class="check"><input type="checkbox" id="climate-all" checked /> Also paint each biome's ground, trees and plants</label>
+        <p class="hint">This paints over the biomes you painted before, and with the box ticked their ground,
+          trees, grass and flowers too. Your structures, scattered objects, caves and resources stay. Undo takes it all back in one step.</p>
+        <p class="error" id="climate-error"></p>
+        <menu>
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button value="ok" class="primary" id="climate-apply">Paint the map</button>
         </menu>
       </form>
     </dialog>

@@ -15,6 +15,7 @@
 
 pub mod addons;
 pub mod brush;
+pub mod climate;
 pub mod colours;
 pub mod erode;
 pub mod export;
@@ -498,6 +499,11 @@ impl Project {
                 &water,
                 (first, count),
             )?;
+        }
+        if auto.on && auto.biomes.on {
+            project.paint_climate(&auto.biomes.climate(land.seed), true)?;
+            // A new map starts with nothing to undo.
+            project.history.undo.clear();
         }
         Ok(project)
     }

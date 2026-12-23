@@ -60,6 +60,17 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
      steep and high ground, and how far down snow comes. **Dry land** paints red sand,
      terracotta and acacia in the badlands biome instead. All of it is ordinary paint you
      can change after.
+   - **Biomes from a climate:** like a heightmap for weather. A temperature map and a
+     wetness map lie over the land, and high ground is colder. Each mix gives a biome with
+     its own ground, trees and plants: snowy plains, ice spikes and taiga where it's cold;
+     plains, forests, birch and dark forests, cherry groves, meadows and swamps where it's
+     mild; savanna, jungle, bamboo jungle, desert and badlands (terracotta and red sand)
+     where it's hot. Mountains get windswept hills, groves, snowy slopes and frozen, jagged
+     or stony peaks; shores get beaches, or mangrove swamps where it's hot and wet.
+     **Temperature** and **Wetness** shift the whole map colder or hotter, drier or wetter,
+     **Climate size** sets how big each area is (a few hundred to a few thousand blocks),
+     and **Colder up high** how much the mountains cool. The preview shows the biomes as
+     you move the sliders. The ready-made place **Continent of biomes** starts with it on.
 2. Paint with the left mouse button. Hold it still to keep working.
    - **Raise** and **Lower** add or remove ground; **Smooth** evens out bumps;
      **Flatten** levels to the height where the stroke started; **Noise** adds rough bumps;
@@ -70,7 +81,9 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
      red sand, gravel, clay, stone, terracotta, snow, packed ice and more). The top block and
      the soil under it change in the world.
    - **Biome** paints one of 36 biomes, which sets grass and water colours, weather and which
-     animals spawn. Tick **Show painted biomes on the map** to see them.
+     animals spawn. Tick **Show painted biomes on the map** to see them. **From a climate…**
+     paints biomes over the whole map from hot, cold, wet and dry areas, with a preview, and
+     with the box ticked each biome's ground, trees and plants too, as one undo step.
    - **Trees** paints oak, birch, spruce, jungle, acacia, dark oak or cherry trees, or grass and
      flowers. Each stroke adds more; the dots on the map are the exact trees the world gets.
    - **Scatter** (or S) sprinkles stones, boulders, fallen logs and bushes on the ground, and
