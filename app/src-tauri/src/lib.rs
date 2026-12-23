@@ -250,6 +250,8 @@ struct LandOptions {
     place: String,
     valleys: f32,
     levels: f32,
+    #[serde(default)]
+    ledges: f32,
 }
 
 impl LandOptions {
@@ -283,6 +285,7 @@ impl LandOptions {
             place: Place::from_name(&self.place).ok_or("unknown place for mountains")?,
             valleys: self.valleys,
             levels: self.levels,
+            ledges: self.ledges,
         };
         land.check()?;
         Ok(land)
@@ -318,6 +321,7 @@ impl LandOptions {
             place: l.place.name().into(),
             valleys: l.valleys,
             levels: l.levels,
+            ledges: l.ledges,
         }
     }
 }

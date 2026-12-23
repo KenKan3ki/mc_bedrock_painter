@@ -97,7 +97,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 beach: 0.5,
                 sea_floor: 0.25,
                 mountains: 0.45,
-                levels: 0.3,
+                levels: 0.0,
                 ..d()
             },
             paint: AutoPaint { sand: 0.6, ..p() },
@@ -116,7 +116,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 sea_floor: 0.15,
                 mountains: 0.1,
                 roughness: 0.3,
-                levels: 0.1,
+                levels: 0.0,
                 ..d()
             },
             paint: AutoPaint {
@@ -141,7 +141,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 place: Place::Coast,
                 valleys: 0.85,
                 flat: 0.2,
-                levels: 0.5,
+                levels: 0.0,
                 ..d()
             },
             paint: AutoPaint {
@@ -164,7 +164,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 mountain_shape: 0.75,
                 valleys: 0.7,
                 flat: 0.35,
-                levels: 0.45,
+                levels: 0.0,
                 ..d()
             },
             paint: AutoPaint {
@@ -188,7 +188,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 beach: 0.2,
                 sea_floor: 0.8,
                 mountains: 0.9,
-                levels: 0.3,
+                levels: 0.0,
                 ..d()
             },
             paint: AutoPaint {
@@ -211,7 +211,7 @@ pub fn land_presets() -> Vec<LandPreset> {
                 river_width: 0.6,
                 lakes: 0.3,
                 roughness: 0.3,
-                levels: 0.55,
+                levels: 0.25,
                 ..d()
             },
             paint: AutoPaint {

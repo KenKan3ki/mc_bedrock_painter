@@ -52,7 +52,9 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
    - **Land shape:** how much flat land; plateaus and mesas; where the mountains go (the
      middle, the coast, scattered or one long spine); valley depth; land levels (flat
      shelves of land at different heights here and there, between the coast and the
-     mountains).
+     mountains); mountain ledges (steps of rock up the mountain sides). Land levels and
+     mountain ledges start at none, so slopes and mountain sides are smooth unless you
+     turn them up.
    - **Painting:** paints the new map as it is made, with sliders for sand by the water,
      forests on the lower hills (oak and birch low down, spruce higher), bare stone on
      steep and high ground, and how far down snow comes. **Dry land** paints red sand,

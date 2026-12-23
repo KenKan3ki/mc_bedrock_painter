@@ -227,6 +227,8 @@ export interface LandOptions {
   valleys: number;
   /** Flat shelves of land at different heights, 0 to 1. */
   levels: number;
+  /** Ledges up the mountains, 0 (smooth sides) to 1. */
+  ledges: number;
 }
 
 /** Painting done on a new map, each amount 0 to 1. */

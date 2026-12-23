@@ -205,6 +205,12 @@ Ideas suggested while building, worked on after the phases above.
   noticeable" (Suggested Dec 23, 2026) Trees now grow one to a 5 x 5 square, trunks at least 3 blocks
   apart whatever their kind, your own trees included. Every paint tool highlights its paint:
   the map goes dark, paint shows bright with a light edge inside and a dark line outside.
+- **Done Dec 23, 2026.** Fewer stepped layers, as a choice: "no I feel like theres too many layers
+  like that. what I circled is nice, Maybe make the layers a option at world gen?" (Suggested Dec
+  23, 2026) Two sliders in New > Generate > Land shape, both at none to start: **Land levels**
+  (flat shelves between the coast and the mountains) and a new **Mountain ledges** (steps of rock
+  up the mountain sides, which used to come with sharp or jagged mountain shapes). The ready-made
+  places start with neither, except River plains and Badlands mesas with a little land levels.
 - **Done Dec 23, 2026.** Spacing for your own trees and objects: "add a slider that allows us to
   set it ourselves. that would fix it no?" (Suggested Dec 23, 2026, after "same for custom rocks,
   bushes, etc...?" and "should they not use the structure blocks area instead of just a 5x5?")

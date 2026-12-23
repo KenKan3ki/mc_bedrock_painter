@@ -1101,7 +1101,8 @@ const GEN_GROUPS: { title: string; sliders: GenSlider[]; extra?: "counts" | "pla
       { name: "flat", label: "Flat land", tip: "How much land stays flat between the hills: wide plains at the top." },
       { name: "plateaus", label: "Plateaus and mesas", tip: "Flat-topped hills with cliff sides, like badlands mesas." },
       { name: "valleys", label: "Valley depth", tip: "How deep the land cuts between mountains." },
-      { name: "levels", label: "Land levels", tip: "Flat shelves of land at different heights here and there, between the coast and the mountains." },
+      { name: "levels", label: "Land levels", tip: "Flat shelves of land at different heights here and there, between the coast and the mountains. 0 keeps the slopes smooth." },
+      { name: "ledges", label: "Mountain ledges", tip: "Steps of rock up the mountain sides, with steep faces between them. 0 keeps the mountain sides smooth." },
     ],
   },
   {
@@ -1228,7 +1229,7 @@ function applyLandPreset(p: LandPreset) {
     genInput(name).dispatchEvent(new Event("input"));
   }
   setSlider("land_share", l.land);
-  for (const name of ["spread", "coast", "beach", "lakes", "lake_size", "rivers", "river_width", "sea_floor", "flat", "plateaus", "valleys", "levels"] as const) {
+  for (const name of ["spread", "coast", "beach", "lakes", "lake_size", "rivers", "river_width", "sea_floor", "flat", "plateaus", "valleys", "levels", "ledges"] as const) {
     setSlider(name, l[name]);
   }
   genInput("big_islands").value = String(l.big_islands);
@@ -1304,6 +1305,7 @@ function landOptions(): LandOptions {
     place: (newForm.elements.namedItem("place") as HTMLSelectElement).value as LandOptions["place"],
     valleys: num(newForm, "valleys") / 100,
     levels: num(newForm, "levels") / 100,
+    ledges: num(newForm, "ledges") / 100,
   };
 }
 

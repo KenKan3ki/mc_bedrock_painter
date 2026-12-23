@@ -142,6 +142,9 @@ pub struct Landscape {
     /// Flat shelves of land at different heights between the coast and the mountains,
     /// here and there, 0 (smooth slopes) to 1 (many).
     pub levels: f32,
+    /// Ledges up the mountains: their slopes bent into steps with steep faces between,
+    /// 0 (smooth mountain sides) to 1 (many).
+    pub ledges: f32,
 }
 
 impl Default for Landscape {
@@ -174,7 +177,8 @@ impl Default for Landscape {
             plateaus: 0.0,
             place: Place::Middle,
             valleys: 0.5,
-            levels: 0.4,
+            levels: 0.0,
+            ledges: 0.0,
         }
     }
 }
@@ -589,12 +593,10 @@ impl Landscape {
         body * tall
     }
 
-    /// Bends heights inside the mountains into ledges and steep faces between them,
-    /// stronger the more jagged the shape: `e` is the height, `m` how much of it is
-    /// mountain, 0 to 1.
+    /// Bends heights inside the mountains into ledges and steep faces between them, as
+    /// strongly as `ledges` says: `e` is the height, `m` how much of it is mountain, 0 to 1.
     fn cliffs(&self, x: f32, z: f32, e: f32, m: f32) -> f32 {
-        let shape = self.mountain_shape.clamp(0.0, 1.0);
-        let k = m.clamp(0.0, 1.0) * CLIFFS * smoothstep(0.5, 1.0, shape);
+        let k = m.clamp(0.0, 1.0) * CLIFFS * self.ledges.clamp(0.0, 1.0);
         if k <= 0.0 || e <= 0.0 {
             return e;
         }
