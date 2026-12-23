@@ -735,10 +735,15 @@ fn build(
                 for wx in bx - TREE_REACH..bx + 16 + TREE_REACH {
                     let (px, pz) = (wx - x0, wz - z0);
                     let i = grid.index(px, pz);
-                    for (feature, density) in &trees {
-                        if !paint::tree_at(*feature, wx, wz, Grid::value(density, i)) {
-                            continue;
-                        }
+                    if !paint::tree_slot(wx, wz) {
+                        continue;
+                    }
+                    let weights: Vec<f32> = trees
+                        .iter()
+                        .map(|(f, d)| paint::tree_weight(*f, Grid::value(d, i)))
+                        .collect();
+                    if let Some(k) = paint::pick_tree(wx, wz, &weights) {
+                        let feature = &trees[k].0;
                         let Some((top, _)) = ground_at(px, pz) else {
                             continue;
                         };
@@ -781,8 +786,6 @@ fn build(
                                 chunk.set(lx, y, lz, leaves);
                             }
                         }
-                        // One tree per column, the first kind in the list that grows there.
-                        break;
                     }
                 }
             }

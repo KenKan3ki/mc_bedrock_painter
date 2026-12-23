@@ -24,12 +24,19 @@ const LAND: [(f32, [f32; 3]); 5] = [
 pub enum Highlight {
     #[default]
     None,
+    /// Painted ground types, each in its own colour.
+    Ground,
+    /// Painted biomes, each in its own colour.
+    Biome,
     /// Trees, grass and flowers, and your own trees.
     Trees,
     /// Scattered objects and patches, and your own objects.
     Scatter,
     Caves,
     Resources,
+    /// Everything a paint preset can lay down: ground, biome, trees, plants, scatter,
+    /// your own objects, caves and resources.
+    Presets,
 }
 
 impl Highlight {
@@ -37,6 +44,9 @@ impl Highlight {
     /// else is none.
     pub fn from_tool(name: &str) -> Highlight {
         match name {
+            "ground" => Highlight::Ground,
+            "biome" => Highlight::Biome,
+            "presets" => Highlight::Presets,
             "trees" => Highlight::Trees,
             "scatter" => Highlight::Scatter,
             "caves" => Highlight::Caves,
@@ -50,7 +60,10 @@ impl Highlight {
             Highlight::Trees => [40.0, 215.0, 75.0],
             Highlight::Scatter => [255.0, 140.0, 30.0],
             Highlight::Caves => [205.0, 70.0, 235.0],
-            Highlight::Resources | Highlight::None => [255.0, 205.0, 30.0],
+            Highlight::Presets => [40.0, 200.0, 255.0],
+            Highlight::Ground | Highlight::Biome | Highlight::Resources | Highlight::None => {
+                [255.0, 205.0, 30.0]
+            }
         }
     }
 }
@@ -182,6 +195,8 @@ impl Project {
             .map(|(s, id)| (s.clone(), id))
             .collect();
         let mut own = vec![None::<([u8; 3], u8, bool)>; size * size];
+        let painted_sets = self.painted_sets();
+        let builtin_trees = self.tree_layers();
         for (set, id) in &own_sets {
             let placeable = set.variants.iter().any(|v| v.chance > 0.0);
             for pz in 0..size {
@@ -192,7 +207,11 @@ impl Project {
                     if d == 0 || own[j].is_some_and(|(_, best, _)| best >= d) {
                         continue;
                     }
-                    let exact = lod == 0 && placeable && set.starts_at(x, z, d);
+                    let exact = lod == 0
+                        && placeable
+                        && self
+                            .set_at(x, z, &painted_sets, &builtin_trees)?
+                            .is_some_and(|i| self.objects[i].id == set.id);
                     own[j] = Some((set.colour(), d, exact));
                 }
             }
@@ -210,10 +229,15 @@ impl Project {
                 let reach = 2;
                 for z in bz - reach..bz + TILE as i32 + reach {
                     for x in bx - reach..bx + TILE as i32 + reach {
+                        if !terrain::paint::tree_slot(x, z) {
+                            continue;
+                        }
+                        let mut weights = Vec::with_capacity(tree_layers.len());
                         for &(f, id) in &tree_layers {
-                            if !terrain::paint::tree_at(f, x, z, self.layer(x, z, id)?) {
-                                continue;
-                            }
+                            weights.push(terrain::paint::tree_weight(f, self.layer(x, z, id)?));
+                        }
+                        if let Some(k) = terrain::paint::pick_tree(x, z, &weights) {
+                            let f = tree_layers[k].0;
                             let r = if f == Feature::DarkOak || f == Feature::Cherry {
                                 2
                             } else {
@@ -233,7 +257,6 @@ impl Project {
                                     }
                                 }
                             }
-                            break;
                         }
                     }
                 }
@@ -259,8 +282,61 @@ impl Project {
         // How thickly the highlighted kind is painted at each pixel, and in which colour.
         let mut focus = vec![0u8; size * size];
         let mut focus_colour = vec![highlight.colour(); size * size];
+        // Every painted layer at once, for the presets tool.
+        let take = |v: &[u8], focus: &mut Vec<u8>| {
+            for (f, &d) in focus.iter_mut().zip(v) {
+                *f = (*f).max(d);
+            }
+        };
         match highlight {
             Highlight::None => {}
+            Highlight::Ground => {
+                if let Some(t) = &terrain {
+                    for ((f, fc), &v) in focus.iter_mut().zip(&mut focus_colour).zip(t) {
+                        if let Some(own) = self.ground_colour(v) {
+                            *f = 255;
+                            *fc = own.map(f32::from);
+                        }
+                    }
+                }
+            }
+            Highlight::Biome => {
+                if let Some(b) = sample(self, self.layer_id(BIOME_LAYER))? {
+                    for ((f, fc), &v) in focus.iter_mut().zip(&mut focus_colour).zip(&b) {
+                        if let Some(biome) = (v as usize).checked_sub(1).and_then(|i| BIOMES.get(i))
+                        {
+                            *f = 255;
+                            *fc = biome.colour.map(f32::from);
+                        }
+                    }
+                }
+            }
+            Highlight::Presets => {
+                let mut ids: Vec<LayerId> = Vec::new();
+                for name in [TERRAIN_LAYER, BIOME_LAYER] {
+                    ids.extend(self.layer_id(name));
+                }
+                for f in Feature::ALL {
+                    ids.extend(self.layer_id(f.name()));
+                }
+                ids.extend(own_sets.iter().map(|&(_, id)| id));
+                for id in ids {
+                    if let Some(v) = sample(self, Some(id))? {
+                        take(&v, &mut focus);
+                    }
+                }
+                for (_, v) in &caves {
+                    take(v, &mut focus);
+                }
+                if let Some(r) = &resources {
+                    let normal = terrain::resources::NORMAL;
+                    let off: Vec<u8> = r
+                        .iter()
+                        .map(|&v| if v == 0 || v == normal { 0 } else { 255 })
+                        .collect();
+                    take(&off, &mut focus);
+                }
+            }
             Highlight::Trees => {
                 let mut ids: Vec<LayerId> = tree_layers.iter().map(|&(_, id)| id).collect();
                 ids.extend(self.layer_id(Feature::Plants.name()));
@@ -348,9 +424,10 @@ impl Project {
                     // Under water the painted ground shows through the water's colour.
                     c = if h < sea { lerp(c, own, 0.35) } else { own };
                 }
-                // With a highlight, the rest of the map turns mostly grey.
+                // With a highlight, the rest of the map turns dark grey, so the paint stands
+                // out.
                 if focused {
-                    c = lerp(grey(c), c, 0.45);
+                    c = lerp(grey(c), c, 0.2).map(|v| v * 0.55);
                 }
                 if let Some(p) = plants
                     .as_ref()
@@ -438,17 +515,22 @@ impl Project {
                 // The highlighted kind: strong where it is thick, with a light edge round
                 // what is painted so even thin paint shows.
                 let amount = focus[j];
-                if amount > 0 && !marked[j] {
-                    let edge = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|&(dx, dz)| {
+                let next_to = |test: &dyn Fn(u8) -> bool| {
+                    [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().any(|&(dx, dz)| {
                         let (x, z) = (px as i32 + dx, pz as i32 + dz);
                         (0..size as i32).contains(&x)
                             && (0..size as i32).contains(&z)
-                            && focus[z as usize * size + x as usize] == 0
-                    });
-                    c = if edge {
+                            && test(focus[z as usize * size + x as usize])
+                    })
+                };
+                if focused && marked[j] {
+                    // Close up, the exact trees and objects in the highlight colour.
+                    c = lerp(focus_colour[j], c, 0.3);
+                } else if amount > 0 {
+                    c = if next_to(&|f| f == 0) {
                         [255.0, 255.0, 240.0]
                     } else {
-                        let mut k = 0.45 + 0.5 * amount as f32 / 255.0;
+                        let mut k = 0.7 + 0.3 * amount as f32 / 255.0;
                         if highlight == Highlight::Caves {
                             // Caves keep their stripes, so they read as under the ground.
                             let (wx, wz) = (bx + px as i32 * step, bz + pz as i32 * step);
@@ -458,6 +540,9 @@ impl Project {
                         }
                         lerp(c, focus_colour[j], k)
                     };
+                } else if focused && next_to(&|f| f > 0) {
+                    // A dark line just outside the paint, so its edge shows on any ground.
+                    c = [15.0, 15.0, 20.0];
                 }
                 let i = j * 4;
                 for ch in 0..3 {

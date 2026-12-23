@@ -1215,6 +1215,23 @@ fn open_structure_editor(app: tauri::AppHandle) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
+/// Opens the 3D view in its own window, or brings it to the front.
+#[tauri::command]
+fn open_3d_window(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if let Some(w) = app.get_webview_window("view3d") {
+        let _ = w.unminimize();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "view3d", tauri::WebviewUrl::App("view3d.html".into()))
+        .title("3D view")
+        .inner_size(1100.0, 760.0)
+        .min_inner_size(480.0, 360.0)
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// Downloads the vanilla block textures for the structure editor from Mojang's own
 /// bedrock-samples repository, as a zip laid out like the pack. `on_progress` gets the
 /// pictures done and the pictures to do.
@@ -1848,6 +1865,7 @@ pub fn run() {
             game_modes,
             import_structure,
             open_structure_editor,
+            open_3d_window,
             save_editor_file,
             download_textures,
             structure_from_editor,
@@ -1871,6 +1889,13 @@ pub fn run() {
             add_addon,
             remove_pack,
         ])
+        // Closing the map window quits, closing the 3D view and structure editor with it.
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                use tauri::Manager;
+                window.app_handle().exit(0);
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running Bedrock Painter");
 }

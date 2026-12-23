@@ -277,7 +277,7 @@ impl Project {
     }
 
     /// The painted sets that have variants, with their layers.
-    fn painted_sets(&self) -> Vec<(usize, LayerId)> {
+    pub(crate) fn painted_sets(&self) -> Vec<(usize, LayerId)> {
         self.objects
             .iter()
             .enumerate()
@@ -294,33 +294,82 @@ impl Project {
             return Ok(Vec::new());
         }
         let area = self.export_area()?;
+        let builtin = self.tree_layers();
         let mut roots = Vec::new();
         for z in area.z0..area.z0 + area.height as i32 {
             for x in from..to {
-                for &(i, layer) in &sets {
-                    let d = self.layer(x, z, layer)?;
-                    let set = &self.objects[i];
-                    if !set.starts_at(x, z, d) {
-                        continue;
-                    }
-                    let Some(variant) = set.variant_at(x, z) else {
-                        continue;
-                    };
-                    let (turn, mirror) = set.turn_at(x, z);
-                    roots.push(Root {
-                        x,
-                        z,
-                        set: i,
-                        variant,
-                        turn,
-                        mirror,
-                    });
-                    // One object a column; the first set painted there wins.
-                    break;
-                }
+                let Some(i) = self.set_at(x, z, &sets, &builtin)? else {
+                    continue;
+                };
+                let set = &self.objects[i];
+                let Some(variant) = set.variant_at(x, z) else {
+                    continue;
+                };
+                let (turn, mirror) = set.turn_at(x, z);
+                roots.push(Root {
+                    x,
+                    z,
+                    set: i,
+                    variant,
+                    turn,
+                    mirror,
+                });
             }
         }
         Ok(roots)
+    }
+
+    /// The painted tree layers of the game's own kinds, in [`Feature::ALL`] order.
+    pub(crate) fn tree_layers(&self) -> Vec<(terrain::paint::Feature, LayerId)> {
+        terrain::paint::Feature::ALL
+            .into_iter()
+            .filter(|f| f.is_tree())
+            .filter_map(|f| self.layer_id(f.name()).map(|id| (f, id)))
+            .collect()
+    }
+
+    /// Which of `sets` (from [`Project::painted_sets`]) has an object starting at a
+    /// column, if any. Your own trees share the squares the game's trees grow in
+    /// ([`terrain::paint::pick_tree`]), after the game's kinds in `builtin`, so no two trees
+    /// of any kind grow into each other; your own scattered objects come after, the first
+    /// set painted there winning.
+    pub(crate) fn set_at(
+        &mut self,
+        x: i32,
+        z: i32,
+        sets: &[(usize, LayerId)],
+        builtin: &[(terrain::paint::Feature, LayerId)],
+    ) -> Result<Option<usize>> {
+        let trees: Vec<(usize, LayerId)> = sets
+            .iter()
+            .copied()
+            .filter(|&(i, _)| self.objects[i].kind == ObjectKind::Tree)
+            .collect();
+        if !trees.is_empty() && terrain::paint::tree_slot(x, z) {
+            let mut weights = Vec::with_capacity(builtin.len() + trees.len());
+            for &(f, id) in builtin {
+                weights.push(terrain::paint::tree_weight(f, self.layer(x, z, id)?));
+            }
+            for &(i, id) in &trees {
+                let d = self.layer(x, z, id)?;
+                weights.push(terrain::paint::weight_for(self.objects[i].chance(), d));
+            }
+            if let Some(k) = terrain::paint::pick_tree(x, z, &weights)
+                && k >= builtin.len()
+            {
+                return Ok(Some(trees[k - builtin.len()].0));
+            }
+        }
+        for &(i, layer) in sets {
+            if self.objects[i].kind == ObjectKind::Tree {
+                continue;
+            }
+            let d = self.layer(x, z, layer)?;
+            if self.objects[i].starts_at(x, z, d) {
+                return Ok(Some(i));
+            }
+        }
+        Ok(None)
     }
 
     /// Where objects stand in an area and which set each is from, for the map: x, z and
@@ -333,15 +382,12 @@ impl Project {
         h: usize,
     ) -> Result<Vec<(i32, i32, u32)>> {
         let sets = self.painted_sets();
+        let builtin = self.tree_layers();
         let mut out = Vec::new();
         for z in z0..z0 + h as i32 {
             for x in x0..x0 + w as i32 {
-                for &(i, layer) in &sets {
-                    let d = self.layer(x, z, layer)?;
-                    if self.objects[i].starts_at(x, z, d) {
-                        out.push((x, z, self.objects[i].id));
-                        break;
-                    }
+                if let Some(i) = self.set_at(x, z, &sets, &builtin)? {
+                    out.push((x, z, self.objects[i].id));
                 }
             }
         }

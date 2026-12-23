@@ -9,6 +9,9 @@
   <body>
     <header class="toolbar">
       <div class="group">
+        <button id="btn-panel" title="Hide or show the side panel (Tab)" aria-label="Hide or show the side panel">☰</button>
+      </div>
+      <div class="group">
         <button id="btn-new" title="New project (Ctrl+N)">New</button>
         <button id="btn-open" title="Open a project, or a Minecraft world (.mcworld, .zip or level.dat) (Ctrl+O)">Open</button>
         <button id="btn-save" title="Save (Ctrl+S)">Save</button>
@@ -20,7 +23,7 @@
       </div>
       <div class="group">
         <button id="btn-fit" title="Show the whole map (F)">Fit</button>
-        <button id="btn-3d" title="Show the 3D view beside the map (V)">3D view</button>
+        <button id="btn-3d" title="Open the 3D view in its own window (V)">3D view</button>
         <button id="btn-erode" title="Erode the map with rain and crumbling slopes (R)">Erode…</button>
         <button id="btn-export" class="primary" title="Export a Bedrock world (Ctrl+E)">Export world</button>
       </div>
@@ -162,15 +165,6 @@
         </div>
       </section>
 
-      <section class="view3d-wrap" id="view3d" hidden>
-        <div class="view3d-bar">
-          <label title="Minecraft-style blocks in a square around the middle of the 3D view (B)">
-            <input type="checkbox" id="blocks" /> Blocks near the middle
-          </label>
-          <button id="btn-3d-reset" title="Look at the whole area again">Reset view</button>
-        </div>
-        <p class="view3d-hint">Drag to turn, right-drag to move, scroll to zoom. It shows what the map shows.</p>
-      </section>
     </main>
 
     <footer class="statusbar">

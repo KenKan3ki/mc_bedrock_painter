@@ -386,10 +386,13 @@ export const api = {
   openWorld: (path: string) => invoke<OpenedWorld>("open_world", { path }),
   saveProject: (path: string | null) => invoke<Info>("save_project", { path }),
   setSettings: (settings: Settings) => invoke<Info>("set_settings", { settings }),
-  /** `highlight` is the paint tool whose paint stands out: "trees", "scatter", "caves", "resources" or "". */
+  /** `highlight` is the paint tool whose paint stands out ("ground", "biome", "trees",
+   * "scatter", "caves", "resources", "presets"), or "". */
   tileImage: (x: number, z: number, lod: number, biomes: boolean, highlight: string) =>
     invoke<ArrayBuffer>("tile_image", { x, z, lod, biomes, highlight }),
   palettes: () => invoke<Palettes>("palettes"),
+  /** Opens the 3D view's window, or brings it to the front. */
+  open3dWindow: () => invoke<void>("open_3d_window"),
   paintDabs: (dabs: PaintDab[]) => invoke<[number, number][]>("paint_dabs", { dabs }),
   brushes: () => invoke<BrushItem[]>("brushes"),
   setBrush: (id: string, fade: Fade, angle: number) => invoke<void>("set_brush", { id, fade, angle }),

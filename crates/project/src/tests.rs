@@ -553,7 +553,7 @@ fn an_export_in_strips_writes_the_same_world_as_in_one_piece() {
     let (whole, whole_report) = p.to_world().unwrap();
     assert!(whole_report.objects > 0, "{}", whole_report.objects);
     assert_eq!(whole_report.structures, 3);
-    assert!(whole_report.trees > 20 && whole_report.cave_blocks > 0);
+    assert!(whole_report.trees > 10 && whole_report.cave_blocks > 0);
 
     let base = std::env::temp_dir().join(format!("bpaint-strips-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
@@ -819,7 +819,7 @@ fn an_exported_world_opens_back_as_the_same_land() {
     let exported = p
         .export(bedrock::Target::Mcworld(file.clone()), |_| {})
         .unwrap();
-    assert!(exported.report.trees > 20);
+    assert!(exported.report.trees > 10, "{}", exported.report.trees);
 
     for path in [
         file.clone(),

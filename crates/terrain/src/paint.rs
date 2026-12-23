@@ -304,12 +304,64 @@ pub fn hash01(x: i32, z: i32, salt: u64) -> f32 {
 
 /// Whether a tree of this kind starts at the column, given how thickly it is painted there.
 pub fn tree_at(feature: Feature, x: i32, z: i32, density: u8) -> bool {
-    density > 0 && hash01(x, z, feature.salt()) < density as f32 / 255.0 * feature.chance()
+    pick_tree(x, z, &[tree_weight(feature, density)]) == Some(0)
 }
 
-/// Whether a scattered object of this kind sits at the column. The same test as for trees.
+/// Trees grow at most one to a square of this many columns a side, each at one spot in
+/// its square kept a block in from the square's sides, so no two trunks stand closer than
+/// three blocks and trees of different kinds never grow into each other.
+pub const TREE_CELL: i32 = 5;
+
+/// Whether the column is its square's spot for a tree.
+pub fn tree_slot(x: i32, z: i32) -> bool {
+    let (cx, cz) = (x.div_euclid(TREE_CELL), z.div_euclid(TREE_CELL));
+    let free = (TREE_CELL - 2) as f32;
+    let ox = 1 + ((hash01(cx, cz, 0x7e5) * free) as i32).min(TREE_CELL - 3);
+    let oz = 1 + ((hash01(cx, cz, 0x7e6) * free) as i32).min(TREE_CELL - 3);
+    x == cx * TREE_CELL + ox && z == cz * TREE_CELL + oz
+}
+
+/// How likely a square is to get a tree of a kind painted with `density`, before other
+/// kinds are counted: about as many trees as one in every 1 / chance columns.
+pub fn tree_weight(feature: Feature, density: u8) -> f32 {
+    weight_for(feature.chance(), density)
+}
+
+/// The same for any kind of tree that grows in one in every 1 / `chance` columns at full
+/// strength, such as the project's own trees.
+pub fn weight_for(chance: f32, density: u8) -> f32 {
+    f32::from(density) / 255.0 * chance * (TREE_CELL * TREE_CELL) as f32
+}
+
+/// Which of several kinds of tree, by their [`tree_weight`]s in a fixed order, grows at
+/// the column: none off its square's spot. Earlier kinds come first when the weights add
+/// up past certain, so a later list that only adds kinds at its end keeps the earlier
+/// picks.
+pub fn pick_tree(x: i32, z: i32, weights: &[f32]) -> Option<usize> {
+    if !tree_slot(x, z) {
+        return None;
+    }
+    let (cx, cz) = (x.div_euclid(TREE_CELL), z.div_euclid(TREE_CELL));
+    let r = hash01(cx, cz, 0x7e7);
+    let mut sum = 0.0;
+    for (i, &w) in weights.iter().enumerate() {
+        if w <= 0.0 {
+            continue;
+        }
+        sum += w;
+        if r < sum.min(1.0) {
+            return Some(i);
+        }
+        if sum >= 1.0 {
+            break;
+        }
+    }
+    None
+}
+
+/// Whether a scattered object of this kind sits at the column.
 pub fn scatter_at(feature: Feature, x: i32, z: i32, density: u8) -> bool {
-    tree_at(feature, x, z, density)
+    density > 0 && hash01(x, z, feature.salt()) < density as f32 / 255.0 * feature.chance()
 }
 
 /// How far a scattered object reaches from the column it sits on.
@@ -796,6 +848,28 @@ mod tests {
             .filter(|&i| hash01(i % 100, i / 100, 5) < 0.25)
             .count();
         assert!((2_000..3_000).contains(&below), "{below}");
+    }
+
+    #[test]
+    fn trees_keep_apart_whatever_their_kind() {
+        let kinds = [
+            Feature::Oak,
+            Feature::Birch,
+            Feature::Spruce,
+            Feature::Jungle,
+        ];
+        let weights: Vec<f32> = kinds.iter().map(|&f| tree_weight(f, 255)).collect();
+        let trees: Vec<(i32, i32)> = (0..120)
+            .flat_map(|z| (0..120).map(move |x| (x, z)))
+            .filter(|&(x, z)| pick_tree(x, z, &weights).is_some())
+            .collect();
+        assert!(trees.len() > 300, "{}", trees.len());
+        for (i, a) in trees.iter().enumerate() {
+            for b in &trees[i + 1..] {
+                let (dx, dz) = ((a.0 - b.0).abs(), (a.1 - b.1).abs());
+                assert!(dx.max(dz) >= 3, "{a:?} and {b:?}");
+            }
+        }
     }
 
     #[test]

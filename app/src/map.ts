@@ -109,7 +109,7 @@ export class MapView {
     this.invalidateAll();
   }
 
-  /** Makes one kind of paint stand out: "trees", "scatter", "caves", "resources" or "". */
+  /** Makes one kind of paint stand out: a paint tool's name, or "" for none. */
   setHighlight(tool: string) {
     if (tool === this.highlight) return;
     this.highlight = tool;

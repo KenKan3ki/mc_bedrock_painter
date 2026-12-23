@@ -1,7 +1,7 @@
 // The window: toolbar, brush panel, map, status bar and the New and Export dialogs.
 import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
 import {
   api,
   BRUSH_THUMB,
@@ -36,7 +36,6 @@ import {
 import { MapView, clamp } from "./map";
 import { StructureLayer, footprintOf } from "./structures";
 import { openBrushMaker } from "./brushmaker";
-import type { View3D } from "./view3d";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -47,40 +46,57 @@ let busy = false;
 
 // ---- 3D view ----
 
-const view3dWrap = $("view3d");
-let view3d: View3D | null = null;
+// The 3D view has its own window. It follows this map and hears what changed through
+// events; when it is closed, the events go nowhere.
 let view3dOpen = false;
+const to3d = {
+  send(name: string, payload?: unknown) {
+    if (view3dOpen) void emitTo("view3d", `view3d:${name}`, payload).catch(() => {});
+  },
+  follow() {
+    this.send("follow", { view: map.visible(), bounds: map.bounds() });
+  },
+  tilesChanged(tiles: [number, number][]) {
+    this.send("tiles", tiles);
+  },
+  structuresChanged() {
+    this.send("structures");
+  },
+  refreshAll() {
+    this.send("refresh");
+  },
+  reset() {
+    this.send("reset");
+  },
+  setColours(sea: number, snow: number) {
+    this.send("colours", { sea, snow });
+  },
+};
 
-/** Opens or closes the 3D view. three.js loads the first time, so the window starts fast. */
-async function set3D(open: boolean) {
-  if (open && !view3d) {
-    try {
-      const { View3D } = await import("./view3d");
-      view3dWrap.hidden = false;
-      view3d = new View3D(view3dWrap);
-    } catch (e) {
-      say(`The 3D view can't start on this computer: ${errorText(e)}`);
-      return;
-    }
-    view3d.setBlocks($<HTMLInputElement>("blocks").checked);
-    if (palettes) view3d.setPalettes(palettes);
+async function open3D() {
+  try {
+    await api.open3dWindow();
+    view3dOpen = true;
+    // The new window needs a moment to start listening.
+    for (const wait of [300, 1000, 2500]) window.setTimeout(() => to3d.follow(), wait);
+    to3d.follow();
+  } catch (e) {
+    say(`The 3D view did not open: ${errorText(e)}`);
   }
-  view3dOpen = open;
-  view3dWrap.hidden = !open;
-  document.querySelector("main")!.classList.toggle("with-3d", open);
-  $("btn-3d").classList.toggle("active", open);
-  if (info) view3d?.setColours(info.settings.sea_level, info.snow_line_used);
-  view3d?.setOpen(open);
+}
+map.onDraw = () => to3d.follow();
+$("btn-3d").addEventListener("click", () => void open3D());
+
+// ---- Side panel ----
+
+function togglePanel() {
+  const hidden = document.querySelector("main")!.classList.toggle("no-panel");
+  $("btn-panel").classList.toggle("active", !hidden);
+  localStorage.setItem("panelHidden", hidden ? "1" : "");
   map.redraw();
 }
-map.onDraw = () => {
-  if (view3dOpen) view3d?.follow(map.visible(), map.bounds());
-};
-$("btn-3d").addEventListener("click", () => void set3D(!view3dOpen));
-$("btn-3d-reset").addEventListener("click", () => view3d?.frame());
-$<HTMLInputElement>("blocks").addEventListener("change", (e) => {
-  view3d?.setBlocks((e.target as HTMLInputElement).checked);
-});
+$("btn-panel").addEventListener("click", togglePanel);
+if (localStorage.getItem("panelHidden")) togglePanel();
 
 // ---- Brush settings ----
 
@@ -224,7 +240,7 @@ function showSwatches() {
 
 function updateBiomeView() {
   map.setBiomes(showBiomes.checked || tool === "biome");
-  map.setHighlight(tool === "trees" || tool === "scatter" || tool === "caves" || tool === "resources" ? tool : "");
+  map.setHighlight(["ground", "biome", "trees", "scatter", "caves", "resources", "presets"].includes(tool) ? tool : "");
 }
 showBiomes.addEventListener("change", updateBiomeView);
 
@@ -233,7 +249,7 @@ async function reloadPalettes() {
   palettes = await api.palettes();
   const count = palettes.terrains.length;
   if (choice.ground > count) choice.ground = 8;
-  view3d?.setPalettes(palettes);
+  to3d.refreshAll();
   showSwatches();
 }
 void reloadPalettes();
@@ -441,7 +457,7 @@ function say(text: string) {
 
 function update(next: Info | null) {
   info = next;
-  if (info) view3d?.setColours(info.settings.sea_level, info.snow_line_used);
+  if (info) to3d.setColours(info.settings.sea_level, info.snow_line_used);
   const open = info !== null;
   $("empty").hidden = open;
   for (const id of ["btn-save", "btn-save-as", "btn-export", "btn-fit", "btn-3d", "btn-erode"]) {
@@ -504,7 +520,7 @@ async function okToDiscard(): Promise<boolean> {
 function loaded(next: Info) {
   update(next);
   map.setTiles(next.tiles);
-  view3d?.reset();
+  to3d.reset();
   layer.selected = null;
   layer.forget();
   map.fit();
@@ -1660,7 +1676,7 @@ cavesForm.addEventListener("submit", async (e) => {
     update(await api.setSettings({ ...info.settings, caves }));
     cavesDialog.close();
     // The 3D view's blocks show the caves.
-    view3d?.refreshAll();
+    to3d.refreshAll();
   } catch (err) {
     $("caves-error").textContent = errorText(err);
   }
@@ -1789,7 +1805,7 @@ async function runErode() {
     const result = await api.erodePreview(erodeRequest());
     update(result.info);
     map.invalidate(result.tiles);
-    view3d?.tilesChanged(result.tiles);
+    to3d.tilesChanged(result.tiles);
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
     $("erode-status").textContent = result.tiles.length
       ? `Showing the result (${seconds} s). Move the map to look around.`
@@ -1827,7 +1843,7 @@ async function closeErode(keep: boolean) {
     const result = await api.erodeFinish(keep);
     update(result.info);
     map.invalidate(result.tiles);
-    view3d?.tilesChanged(result.tiles);
+    to3d.tilesChanged(result.tiles);
     if (keep && info?.undo === "Erosion") say("Erosion applied. Undo takes it back.");
   } catch (e) {
     say(errorText(e));
@@ -1883,7 +1899,7 @@ async function reloadStructures() {
   if (!pickedName && structureList.length) pickedName = structureList[0].name;
   if (layer.selected !== null && !layer.picked) layer.selected = null;
   showStructures();
-  view3d?.structuresChanged();
+  to3d.structuresChanged();
 }
 
 function sizeText(s: StructureInfo) {
@@ -1959,9 +1975,9 @@ function placed(r: PlaceResult) {
   layer.selected = r.id;
   if (r.changed.length) {
     map.invalidate(r.changed);
-    view3d?.tilesChanged(r.changed);
+    to3d.tilesChanged(r.changed);
   }
-  view3d?.structuresChanged();
+  to3d.structuresChanged();
   // The "placed" counts in the list change too.
   void api.structures().then((list) => {
     structureList = list;
@@ -2187,7 +2203,7 @@ async function addonsChanged() {
   await reloadPalettes();
   layer.forget();
   map.invalidateAll();
-  view3d?.structuresChanged();
+  to3d.structuresChanged();
 }
 
 showAddons();
@@ -2234,7 +2250,7 @@ async function undo() {
   try {
     update(await api.undo());
     map.invalidateAll();
-    view3d?.refreshAll();
+    to3d.refreshAll();
     await reloadStructures();
   } catch (e) {
     say(errorText(e));
@@ -2245,7 +2261,7 @@ async function redo() {
   try {
     update(await api.redo());
     map.invalidateAll();
-    view3d?.refreshAll();
+    to3d.refreshAll();
     await reloadStructures();
   } catch (e) {
     say(errorText(e));
@@ -2297,7 +2313,7 @@ function pump() {
           ? await api.dabs(pending.splice(0).map((d) => ({ ...d, target: strokeTarget })))
           : await api.paintDabs(pendingPaint.splice(0));
         map.invalidate(changed);
-        view3d?.tilesChanged(changed);
+        to3d.tilesChanged(changed);
       }
     } finally {
       pumping = false;
@@ -2538,11 +2554,10 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key === "]") {
     setRadius(Math.max(radius() + 1, radius() * 1.25));
   } else if (k === "v" && info) {
-    void set3D(!view3dOpen);
-  } else if (k === "b" && view3dOpen) {
-    const box = $<HTMLInputElement>("blocks");
-    box.checked = !box.checked;
-    view3d?.setBlocks(box.checked);
+    void open3D();
+  } else if (e.key === "Tab" && !e.shiftKey) {
+    e.preventDefault();
+    togglePanel();
   } else if (k === "f") {
     map.fit();
     showZoom();

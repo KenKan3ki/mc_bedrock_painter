@@ -116,6 +116,8 @@ export class View3D {
   private snow = 120;
   private open = false;
   private wantBlocks = false;
+  /** The whole area as blocks, instead of smooth ground. */
+  private allBlocks = false;
   private blockArea: { x0: number; z0: number } | null = null;
   private busy = new Set<string>();
   private again = new Set<string>();
@@ -197,6 +199,16 @@ export class View3D {
     if (open) {
       this.resize();
       this.refreshAll();
+    }
+  }
+
+  /** Shows the whole area as Minecraft-style blocks, or as smooth ground. */
+  setAllBlocks(on: boolean) {
+    if (on === this.allBlocks) return;
+    this.allBlocks = on;
+    if (this.open && this.region) {
+      void this.loadHeights(this.region, true);
+      void this.loadTrees();
     }
   }
 
@@ -367,69 +379,74 @@ export class View3D {
         if (v > 0 && heights[k] < LAKE_BASE + v) lake[k] = LAKE_BASE + v;
       }
     }
-    let geometry = this.terrain.geometry;
-    const fresh = rebuild || !geometry.getAttribute("position") || geometry.getAttribute("position").count !== n;
-    if (fresh) {
-      geometry.dispose();
-      geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-      geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-      this.terrain.geometry = geometry;
-    }
-    const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
-    const col = geometry.getAttribute("color") as THREE.BufferAttribute;
-    const c = new THREE.Color();
     let min = Infinity;
     let sum = 0;
     let count = 0;
-    for (let j = 0; j < r.nz; j++) {
-      for (let i = 0; i < r.nx; i++) {
-        const k = j * r.nx + i;
-        const h = heights[k];
-        const valid = !Number.isNaN(h);
-        // Mesh tops line up with block tops: a column's top block fills y to y + 1.
-        pos.setXYZ(k, r.x0 + i * r.step + 0.5, valid ? h + 1 : 0, r.z0 + j * r.step + 0.5);
-        if (valid) {
-          min = Math.min(min, h);
-          sum += h;
-          count++;
-          const level = Math.max(this.sea, lake[k]);
-          meshColour(h, level, this.snow, c);
-          const t = this.palettes?.terrains[paint[k] - 1];
-          if (t) {
-            const own = new THREE.Color().setRGB(t.colour[0] / 255, t.colour[1] / 255, t.colour[2] / 255, THREE.SRGBColorSpace);
-            if (h < level) c.lerp(own, 0.5);
-            else c.copy(own);
+    let fresh = rebuild;
+    if (this.allBlocks) {
+      [min, sum, count] = this.buildBlockTerrain(r, heights, paint, lake);
+    } else {
+      let geometry = this.terrain.geometry;
+      fresh = rebuild || !geometry.getAttribute("position") || geometry.getAttribute("position").count !== n;
+      if (fresh) {
+        geometry.dispose();
+        geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+        geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+        this.terrain.geometry = geometry;
+      }
+      const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
+      const col = geometry.getAttribute("color") as THREE.BufferAttribute;
+      const c = new THREE.Color();
+      for (let j = 0; j < r.nz; j++) {
+        for (let i = 0; i < r.nx; i++) {
+          const k = j * r.nx + i;
+          const h = heights[k];
+          const valid = !Number.isNaN(h);
+          // Mesh tops line up with block tops: a column's top block fills y to y + 1.
+          pos.setXYZ(k, r.x0 + i * r.step + 0.5, valid ? h + 1 : 0, r.z0 + j * r.step + 0.5);
+          if (valid) {
+            min = Math.min(min, h);
+            sum += h;
+            count++;
+            const level = Math.max(this.sea, lake[k]);
+            meshColour(h, level, this.snow, c);
+            const t = this.palettes?.terrains[paint[k] - 1];
+            if (t) {
+              const own = new THREE.Color().setRGB(t.colour[0] / 255, t.colour[1] / 255, t.colour[2] / 255, THREE.SRGBColorSpace);
+              if (h < level) c.lerp(own, 0.5);
+              else c.copy(own);
+            }
+            col.setXYZ(k, c.r, c.g, c.b);
           }
-          col.setXYZ(k, c.r, c.g, c.b);
         }
       }
-    }
-    pos.needsUpdate = true;
-    col.needsUpdate = true;
-    if (fresh) {
-      // Triangles only where all four corners have ground.
-      const index: number[] = [];
-      for (let j = 0; j + 1 < r.nz; j++) {
-        for (let i = 0; i + 1 < r.nx; i++) {
-          const a = j * r.nx + i;
-          const b = a + 1;
-          const d = a + r.nx;
-          const e = d + 1;
-          if ([a, b, d, e].some((v) => Number.isNaN(heights[v]))) continue;
-          index.push(a, d, b, b, d, e);
+      pos.needsUpdate = true;
+      col.needsUpdate = true;
+      if (fresh) {
+        // Triangles only where all four corners have ground.
+        const index: number[] = [];
+        for (let j = 0; j + 1 < r.nz; j++) {
+          for (let i = 0; i + 1 < r.nx; i++) {
+            const a = j * r.nx + i;
+            const b = a + 1;
+            const d = a + r.nx;
+            const e = d + 1;
+            if ([a, b, d, e].some((v) => Number.isNaN(heights[v]))) continue;
+            index.push(a, d, b, b, d, e);
+          }
         }
+        geometry.setIndex(index);
       }
-      geometry.setIndex(index);
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
     }
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
 
     // Water across the whole area at the sea's surface.
     const w = r.nx * r.step;
     const d = r.nz * r.step;
     this.water.scale.set(w, 1, d);
-    this.water.position.set(r.x0 + w / 2, this.sea + 1, r.z0 + d / 2);
+    this.water.position.set(r.x0 + w / 2, this.sea + 0.88, r.z0 + d / 2);
     this.water.visible = Number.isFinite(min) && min < this.sea;
     this.buildLakes(r, heights, lake);
 
@@ -437,6 +454,106 @@ export class View3D {
     if (count) this.groundY = Math.max(this.sea, sum / count) + 1;
     if (fresh) this.placeCamera(r, !this.framed);
     this.needsRender = true;
+  }
+
+  /** The area as blocks: each point a column of its step's width, its top at the block's
+   * height and its sides down to the lower ground beside it. Gives the lowest height,
+   * the sum of heights and how many points have ground. */
+  private buildBlockTerrain(r: Region, heights: Float32Array, paint: Uint8Array, lake: Float32Array): [number, number, number] {
+    const { nx, nz, step } = r;
+    const top = (i: number, j: number) => {
+      if (i < 0 || j < 0 || i >= nx || j >= nz) return NaN;
+      const h = heights[j * nx + i];
+      return Number.isNaN(h) ? NaN : Math.round(h) + 1;
+    };
+    let quads = 0;
+    let min = Infinity;
+    let sum = 0;
+    let count = 0;
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const y = top(i, j);
+        if (Number.isNaN(y)) continue;
+        quads++;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const n = top(i + di, j + dj);
+          if (Number.isNaN(n) || n < y) quads++;
+        }
+      }
+    }
+    const pos = new Float32Array(quads * 12);
+    const nor = new Float32Array(quads * 12);
+    const col = new Float32Array(quads * 12);
+    const index = new Uint32Array(quads * 6);
+    let q = 0;
+    const c = new THREE.Color();
+    const side = new THREE.Color();
+    const quad = (pts: number[], normal: [number, number, number], colour: THREE.Color) => {
+      pos.set(pts, q * 12);
+      for (let v = 0; v < 4; v++) {
+        nor.set(normal, q * 12 + v * 3);
+        col.set([colour.r, colour.g, colour.b], q * 12 + v * 3);
+      }
+      const b = q * 4;
+      index.set([b, b + 1, b + 2, b, b + 2, b + 3], q * 6);
+      q++;
+    };
+    const floor = (y: number, n: number) => (Number.isNaN(n) ? Math.min(y - 4, this.sea - 20) : n);
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i;
+        const y = top(i, j);
+        if (Number.isNaN(y)) continue;
+        const h = y - 1;
+        min = Math.min(min, h);
+        sum += h;
+        count++;
+        const level = Math.max(this.sea, lake[k]);
+        meshColour(h, level, this.snow, c);
+        const t = this.palettes?.terrains[paint[k] - 1];
+        if (t) {
+          const own = new THREE.Color().setRGB(t.colour[0] / 255, t.colour[1] / 255, t.colour[2] / 255, THREE.SRGBColorSpace);
+          if (h < level) c.lerp(own, 0.5);
+          else c.copy(own);
+        }
+        side.copy(c).multiplyScalar(0.72);
+        const x0 = r.x0 + i * step;
+        const z0 = r.z0 + j * step;
+        const x1 = x0 + step;
+        const z1 = z0 + step;
+        quad([x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0], [0, 1, 0], c);
+        // Sides facing +x, -x, +z and -z, down to the neighbour's top.
+        let n = top(i + 1, j);
+        if (Number.isNaN(n) || n < y) {
+          const b = floor(y, n);
+          quad([x1, y, z0, x1, y, z1, x1, b, z1, x1, b, z0], [1, 0, 0], side);
+        }
+        n = top(i - 1, j);
+        if (Number.isNaN(n) || n < y) {
+          const b = floor(y, n);
+          quad([x0, y, z1, x0, y, z0, x0, b, z0, x0, b, z1], [-1, 0, 0], side);
+        }
+        n = top(i, j + 1);
+        if (Number.isNaN(n) || n < y) {
+          const b = floor(y, n);
+          quad([x1, y, z1, x0, y, z1, x0, b, z1, x1, b, z1], [0, 0, 1], side);
+        }
+        n = top(i, j - 1);
+        if (Number.isNaN(n) || n < y) {
+          const b = floor(y, n);
+          quad([x0, y, z0, x1, y, z0, x1, b, z0, x0, b, z0], [0, 0, -1], side);
+        }
+      }
+    }
+    this.terrain.geometry.dispose();
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    geometry.computeBoundingSphere();
+    this.terrain.geometry = geometry;
+    return [min, sum, count];
   }
 
   /** Water over the lakes above the sea: a sheet at each lake's level over its points,
@@ -468,7 +585,7 @@ export class View3D {
     for (let j = 0; j < nz; j++) {
       for (let i = 0; i < nx; i++) {
         const k = j * nx + i;
-        positions.set([r.x0 + i * r.step + 0.5, level[k] + 1, r.z0 + j * r.step + 0.5], k * 3);
+        positions.set([r.x0 + i * r.step + 0.5, level[k] + 0.88, r.z0 + j * r.step + 0.5], k * 3);
       }
     }
     const index: number[] = [];
@@ -713,8 +830,11 @@ export class View3D {
     const n = Math.floor(bytes.byteLength / 12);
     const features = this.palettes?.features ?? [];
     const trunks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), Math.max(n, 1));
-    const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), Math.max(n, 1));
-    const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ flatShading: true }), Math.max(n, 1));
+    // In blocks, crowns are cubes of leaves (and spruces stacked slabs), like the game's.
+    const crownShape = this.allBlocks ? new THREE.BoxGeometry(1.6, 1.6, 1.6) : new THREE.IcosahedronGeometry(1, 1);
+    const coneShape = this.allBlocks ? new THREE.CylinderGeometry(0.55, 1, 1, 4, 3).rotateY(Math.PI / 4) : new THREE.ConeGeometry(1, 1, 7);
+    const crowns = new THREE.InstancedMesh(crownShape, new THREE.MeshLambertMaterial({ flatShading: true }), Math.max(n, 1));
+    const cones = new THREE.InstancedMesh(coneShape, new THREE.MeshLambertMaterial({ flatShading: true }), Math.max(n, 1));
     const m = new THREE.Matrix4();
     const c = new THREE.Color();
     let nt = 0;

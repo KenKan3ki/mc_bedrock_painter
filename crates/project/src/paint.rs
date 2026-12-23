@@ -227,12 +227,15 @@ impl Project {
                 if self.near_structure(x, z) {
                     continue;
                 }
+                if !terrain::paint::tree_slot(x, z) {
+                    continue;
+                }
+                let mut weights = Vec::with_capacity(kinds.len());
                 for &(f, id) in &kinds {
-                    let d = self.layer(x, z, id)?;
-                    if terrain::paint::tree_at(f, x, z, d) {
-                        out.push((x, z, f));
-                        break;
-                    }
+                    weights.push(terrain::paint::tree_weight(f, self.layer(x, z, id)?));
+                }
+                if let Some(k) = terrain::paint::pick_tree(x, z, &weights) {
+                    out.push((x, z, kinds[k].0));
                 }
             }
         }
