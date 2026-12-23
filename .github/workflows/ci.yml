@@ -44,9 +44,12 @@ jobs:
           - os: windows-latest
             name: windows
             tauri-args: --bundles nsis
-          - os: macos-latest
+          # GitHub's Apple Silicon machines are often full (jobs waited 15 minutes and were
+          # cancelled), so an Intel Mac builds the Apple Silicon (M1 and newer) app.
+          - os: macos-15-intel
             name: macos
             rust-targets: aarch64-apple-darwin
+            cargo-args: --target aarch64-apple-darwin
             tauri-args: --target aarch64-apple-darwin --bundles app,dmg
           - os: ubuntu-22.04
             name: linux
@@ -67,7 +70,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust-targets }}
-      - run: cargo build --release -p bpaint
+      - run: cargo build --release -p bpaint ${{ matrix.cargo-args }}
       - name: Build the app
         working-directory: app
         run: |
@@ -91,5 +94,6 @@ jobs:
           path: |
             target/release/bpaint
             target/release/bpaint.exe
+            target/aarch64-apple-darwin/release/bpaint
           if-no-files-found: error
           retention-days: 7
