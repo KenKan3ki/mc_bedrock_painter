@@ -101,13 +101,18 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
      places), how many caves, caverns and chasms go under the whole map, and **Cave mouths**:
      patches where a cave near the top opens wide to the sky or a hillside. Everywhere else
      the ground kept over caves is also kept beside them, so slopes and cliff walls show no
-     small holes. Nothing opens up next to the sea, so it can't drain in.
+     small holes. Nothing opens up next to the sea, so it can't drain in. **Dripstone
+     caves** and **Lush caves** (12% and 10% of the caves to start) dress big patches of them
+     like the game's: dripstone floors and ceilings with stalactites and stalagmites, or moss,
+     moss carpet, azalea, cave vines with glow berries, spore blossoms and clay under water.
    - **Resources** (or O) paints a place richer or poorer in ores: **More resources** up to
      four times the usual amount, **Fewer resources** down to none, by the brush's density.
      Every export already fills the underground the way the game does, painted or not: coal,
      copper, iron, gold, redstone, lapis and diamonds at the game's heights, emeralds inside
      mountains, pockets of dirt, gravel, granite, diorite, andesite and tuff, deepslate below
-     y 0 and amethyst geodes. **Resource settings…** sets how much of each goes under the
+     y 0, amethyst geodes, and small **water pockets** and **lava pockets** shut in the stone
+     (water higher up, lava deep down; they never touch a cave, so nothing floods).
+     **Resource settings…** sets how much of each goes under the
      whole map (100% is like a normal world), turns deepslate off, and changes the pattern
      number. Ores only replace stone, so caves, lakes and the ground on top stay as painted.
    - Pick from the list under the tools. Tick **Erase** (or press X) to remove what you picked.
@@ -146,7 +151,8 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
    block, or open a Bedrock `.mcstructure` or a Java `.nbt`, and save it as either. It draws
    blocks with Minecraft's vanilla textures: **Download textures** under Files gets them once
    from Mojang's own bedrock-samples on GitHub (about 1.5 MB) and the editor remembers them,
-   or pick your own copy of the pack's `.zip` or folder. **Use on the map** adds what you built to this list.
+   or pick your own copy of the pack's `.zip` or folder (the app opens its own folder
+   picker for that, so it works on a Mac too). **Use on the map** adds what you built to this list.
    The list shows each one from above, and a search box appears once there are six or more.
    Pick one in the list, and a dashed outline follows the mouse; click to place it. Click a
    placed one to pick it, drag it to move it, **Left** and **Right** (or , and .) turn it,
@@ -170,7 +176,8 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
    **☰** (or Tab) folds the tools away to give the map the whole window.
 7. **3D view** (or V) opens a 3D picture of what the map shows in a window of its own, which
    you can move to another screen. Drag in it to turn, right-drag to move, scroll to zoom. It
-   changes while you paint and shows painted ground, water, lakes and trees. **All in blocks**
+   changes while you paint and shows painted ground, water, lakes, trees and scattered
+   stones, boulders, logs, bushes and patches. **All in blocks**
    (A) draws the whole view as Minecraft-style blocks (flat colours, no textures), with
    block-shaped trees. **Follow the map** (M) keeps it on what the map shows as you move and
    zoom. **Detailed blocks near the middle** (B) shows the 128 × 128 blocks around the middle

@@ -85,6 +85,10 @@ pub struct CaveSettings {
     /// open to the air in a wide mouth. Everywhere else the cover is kept, beside each
     /// column too, so no small holes show in slopes and cliffs.
     pub entrances: u8,
+    /// How much of the map's caves are dripstone caves, 0 to 100 (%) (see [`crate::decor`]).
+    pub dripstone: u8,
+    /// How much of the map's caves are lush caves, 0 to 100 (%).
+    pub lush: u8,
 }
 
 impl Default for CaveSettings {
@@ -97,6 +101,8 @@ impl Default for CaveSettings {
             lakes: 35,
             everywhere: [0; 4],
             entrances: 30,
+            dripstone: 12,
+            lush: 10,
         }
     }
 }
@@ -141,6 +147,14 @@ struct Shore {
 }
 
 impl CaveSettings {
+    /// How much of the caves each decoration covers.
+    pub fn decor(&self) -> crate::decor::Shares {
+        crate::decor::Shares {
+            dripstone: self.dripstone.min(100),
+            lush: self.lush.min(100),
+        }
+    }
+
     /// What is painted at a column, raised to the whole-map amounts.
     pub fn amounts(&self, painted: Amounts) -> Amounts {
         let mut out = painted;

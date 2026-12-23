@@ -44,6 +44,9 @@ export interface Caves {
   everywhere: [number, number, number, number];
   /** How many cave mouths open to the air, 0 to 100 (%). */
   entrances: number;
+  /** How much of the caves are dripstone caves and lush caves, 0 to 100 (%). */
+  dripstone: number;
+  lush: number;
 }
 
 /** Ores, other stone, deepslate and geodes (see terrain::resources::ResourceSettings). */
@@ -271,6 +274,9 @@ export interface ExportReport {
   ore_blocks: number;
   diamonds: number;
   geodes: number;
+  dripstone_blocks: number;
+  lush_blocks: number;
+  pockets: number;
   spawn: [number, number, number];
   seconds: number;
 }
@@ -424,6 +430,9 @@ export const api = {
     invoke<ArrayBuffer>("paint_samples", { x0, z0, nx, nz, step }),
   /** 12 bytes per tree: x, z (i32), ground y (i16), kind, 0. */
   trees: (x0: number, z0: number, w: number, h: number) => invoke<ArrayBuffer>("trees", { x0, z0, w, h }),
+  /** Scattered objects' blocks: 12 bytes each, x and z (i32), bottom y (i16), flat (u8), colour index (u8). */
+  scatter: (x0: number, z0: number, w: number, h: number) => invoke<ArrayBuffer>("scatter", { x0, z0, w, h }),
+  scatterColours: () => invoke<[number, number, number][]>("scatter_colours"),
   heightAt: (x: number, z: number) => invoke<number | null>("height_at", { x, z }),
   beginStroke: (name: string) => invoke<void>("begin_stroke", { name }),
   dabs: (dabs: Dab[]) => invoke<[number, number][]>("dabs", { dabs }),

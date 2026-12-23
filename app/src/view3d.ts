@@ -109,6 +109,8 @@ export class View3D {
   private lakes: THREE.Mesh;
   private blocks = new THREE.Group();
   private trees = new THREE.Group();
+  /** Colours of scattered objects' blocks, fetched once. */
+  private scatterColours: [number, number, number][] | null = null;
   private structures = new THREE.Group();
   private palettes: Palettes | null = null;
   private region: Region | null = null;
@@ -817,12 +819,17 @@ export class View3D {
         this.clearTrees();
         return;
       }
-      const bytes = new DataView(await api.trees(r.x0, r.z0, w, d));
+      this.scatterColours ??= await api.scatterColours();
+      const [bytes, scattered] = await Promise.all([
+        api.trees(r.x0, r.z0, w, d).then((b) => new DataView(b)),
+        api.scatter(r.x0, r.z0, w, d).then((b) => new DataView(b)),
+      ]);
       if (r !== this.region) {
         this.again.add("trees");
         return;
       }
       this.buildTrees(bytes);
+      this.buildScatter(scattered);
     });
   }
 
@@ -873,6 +880,47 @@ export class View3D {
     cones.count = nk;
     this.clearTrees();
     for (const mesh of [trunks, crowns, cones]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      this.trees.add(mesh);
+    }
+    this.needsRender = true;
+  }
+
+  /** Scattered stones, boulders, logs, bushes and patches, block by block. Built after the
+   * trees, into the same group. */
+  private buildScatter(bytes: DataView) {
+    const n = Math.floor(bytes.byteLength / 12);
+    if (n === 0) return;
+    const colours = this.scatterColours ?? [];
+    const cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), n);
+    const slabs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.08, 1), new THREE.MeshLambertMaterial(), n);
+    const m = new THREE.Matrix4();
+    const c = new THREE.Color();
+    let nc = 0;
+    let ns = 0;
+    for (let i = 0; i < n; i++) {
+      const o = i * 12;
+      const x = bytes.getInt32(o, true);
+      const z = bytes.getInt32(o + 4, true);
+      const y = bytes.getInt16(o + 8, true);
+      const flat = bytes.getUint8(o + 10) === 1;
+      const [r, g, b] = colours[bytes.getUint8(o + 11)] ?? [128, 128, 128];
+      c.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+      if (flat) {
+        m.makeTranslation(x + 0.5, y + 0.04, z + 0.5);
+        slabs.setMatrixAt(ns, m);
+        slabs.setColorAt(ns++, c);
+      } else {
+        m.makeTranslation(x + 0.5, y + 0.5, z + 0.5);
+        cubes.setMatrixAt(nc, m);
+        cubes.setColorAt(nc++, c);
+      }
+    }
+    cubes.count = nc;
+    slabs.count = ns;
+    for (const mesh of [cubes, slabs]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();

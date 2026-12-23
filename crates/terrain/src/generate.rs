@@ -153,6 +153,11 @@ pub struct Report {
     pub ore_blocks: usize,
     pub diamonds: usize,
     pub geodes: usize,
+    /// Blocks of dripstone caves and lush caves.
+    pub dripstone_blocks: usize,
+    pub lush_blocks: usize,
+    /// Water and lava pockets in the stone.
+    pub pockets: usize,
 }
 
 impl Report {
@@ -182,6 +187,9 @@ impl Report {
         self.lava_blocks += other.lava_blocks;
         self.water_blocks += other.water_blocks;
         self.ore_blocks += other.ore_blocks;
+        self.dripstone_blocks += other.dripstone_blocks;
+        self.lush_blocks += other.lush_blocks;
+        self.pockets += other.pockets;
         self.diamonds += other.diamonds;
         self.geodes += other.geodes;
         self
@@ -578,6 +586,8 @@ fn build(
     let lava = world.id(&bedrock::blocks::lava());
     let water = world.id(&bedrock::blocks::water());
     let any_caves = !grid.caves.is_empty() || settings.caves.everywhere[..3].iter().any(|&e| e > 0);
+    let decor = settings.caves.decor();
+    let decor_ids = (any_caves && decor.any()).then(|| crate::decor::Ids::register(&mut world));
     let cave_at = |px: i32, pz: i32, top: i32| -> (Amounts, bool) {
         let i = grid.index(px, pz);
         let mut painted = [0u8; 4];
@@ -688,6 +698,18 @@ fn build(
             if report.columns == 0 {
                 return None;
             }
+            if let Some(dids) = &decor_ids {
+                let done = crate::decor::decorate(
+                    &decor,
+                    settings.caves.seed,
+                    dids,
+                    &mut chunk,
+                    (cx, cz),
+                    |x, z| grid.at(x - x0, z - z0).map(|t| t.clamp(MIN_Y + 1, MAX_Y)),
+                );
+                report.dripstone_blocks += done.dripstone;
+                report.lush_blocks += done.lush;
+            }
             if let Some(rids) = &resource_ids {
                 let placed = resources::place(
                     &settings.resources,
@@ -701,6 +723,7 @@ fn build(
                 report.ore_blocks += placed.ores;
                 report.diamonds += placed.diamonds;
                 report.geodes += placed.geodes;
+                report.pockets += placed.pockets;
             }
             // One automatic biome per chunk: ocean when mostly water, beach when mostly
             // sand. Painted columns get their own.

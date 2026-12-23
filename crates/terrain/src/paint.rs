@@ -494,6 +494,23 @@ impl Stuff {
         Stuff::BirchLogZ,
     ];
 
+    /// A colour for the 3D view and the map.
+    pub fn colour(self) -> [u8; 3] {
+        match self {
+            Stuff::Stone => [125, 125, 125],
+            Stuff::Cobblestone => [110, 110, 110],
+            Stuff::MossyCobblestone => [96, 118, 82],
+            Stuff::Andesite => [136, 136, 138],
+            Stuff::Gravel => [131, 125, 122],
+            Stuff::MossBlock | Stuff::MossCarpet => [89, 110, 45],
+            Stuff::OakLeaves => [60, 110, 40],
+            Stuff::AzaleaLeaves => [90, 120, 50],
+            Stuff::OakLogX | Stuff::OakLogZ => [109, 85, 50],
+            Stuff::SpruceLogX | Stuff::SpruceLogZ => [58, 37, 16],
+            Stuff::BirchLogX | Stuff::BirchLogZ => [216, 215, 210],
+        }
+    }
+
     fn block(self) -> Block {
         let lying = |wood: &str, axis: &str| {
             Block::new(&format!("{wood}_log")).with("pillar_axis", Tag::string(axis))

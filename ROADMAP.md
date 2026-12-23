@@ -78,7 +78,9 @@ Ideas suggested while building, worked on after the phases above.
   and exporting it into the world came in phase 8. (Suggested Dec 17, 2026) **Done Dec 18,
   2026:** Editor… in the Structures panel opens it in a second window (`app/structure`), with
   the app's save dialog and a Use on the map button that adds the structure to the project.
-  Still to check on a Mac: the Choose pack folder button.
+  **Dec 23, 2026:** Choose pack folder now opens the app's own folder picker and the app reads
+  the folder itself, since a web page's folder input doesn't hand a folder's files over in
+  every system's window. Still to try on a Mac.
 - Brush shapes, like WorldPainter's: a brush picker for every tool. Round or square, a choice of
   edge fade (hard, smooth, spike), and custom brushes from a greyscale picture (mountain range,
   crater, rocks) that can be turned and resized, plus a few built-in ones. Today every tool uses
@@ -115,7 +117,8 @@ Ideas suggested while building, worked on after the phases above.
   structure from phase 8 (random turn, set on the ground the same way). (Suggested Dec 17, 2026)
   **Done:** Density slider for Trees, Scatter and Caves; jungles go twice as thick; Scatter tool
   (key S) with stones, boulders, fallen logs, bushes, moss patches and rocky patches. Custom
-  structures in Scatter, and showing scattered objects in the 3D view, are still to do.
+  structures in Scatter came with **Your own…** (Dec 18). **Done Dec 23, 2026:** the 3D view
+  shows scattered stones, boulders, logs, bushes and patches block by block.
 - Custom add-on blocks: use blocks from the user's own add-ons, not only vanilla ones. Keep them
   when a structure that holds them is imported and placed, and offer them in the Ground tool
   and later the Scatter tool, with their own colours on the map and in the 3D view. The block
@@ -146,8 +149,9 @@ Ideas suggested while building, worked on after the phases above.
   y 0 (fading in up to y 8) with deepslate ores, and amethyst geodes. Resource settings…
   sets each one from 0 to 400% of the game's amount, deepslate on or off and a pattern
   number; the Resources tool (key O) paints a place richer or poorer, up to four times or
-  none. Ores never go into caves, lakes or the soil on top. Still to do: decorated caves
-  (dripstone, lush caves) and small water and lava pockets in the stone.
+  none. Ores never go into caves, lakes or the soil on top. **Done Dec 23, 2026:** decorated
+  caves (Dripstone caves and Lush caves in Cave settings, 12% and 10% to start) and small water
+  and lava pockets shut in the stone (two new rows in Resource settings).
 - **Done Dec 18, 2026.** Open a world: the Open button also takes a Minecraft Bedrock world
   (a `.mcworld`, a `.zip` with the world in it, or a world folder's `level.dat`) and turns it
   into a new project with the world's land shape, ground types, biomes and sea level, ready

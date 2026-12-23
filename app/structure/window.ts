@@ -8,6 +8,12 @@ import { Channel, invoke } from "@tauri-apps/api/core";
     invoke<string | null>("save_editor_file", { name, data: Array.from(data) }),
   toMap: (name: string, data: Uint8Array) =>
     invoke<string>("structure_from_editor", { name, data: Array.from(data) }),
+  // A resource pack folder, read by the app: the page's own folder picker doesn't hand a
+  // folder's files over in every system's window (the Mac's among them).
+  pickPackFolder: async () => {
+    const zip = await invoke<ArrayBuffer>("pick_pack_folder");
+    return zip.byteLength ? new Uint8Array(zip) : null;
+  },
   // Mojang's vanilla block textures, fetched from Mojang's bedrock-samples on GitHub.
   downloadTextures: async (onProgress: (done: number, total: number) => void) => {
     const progress = new Channel<[number, number]>();

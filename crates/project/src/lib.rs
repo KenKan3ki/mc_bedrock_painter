@@ -203,7 +203,7 @@ impl From<&terrain::resources::ResourceSettings> for Resources {
 impl From<&Resources> for terrain::resources::ResourceSettings {
     fn from(r: &Resources) -> Self {
         use terrain::resources::{MOST, Resource};
-        let mut amounts = [100; 15];
+        let mut amounts = [100; 17];
         for (key, &v) in &r.amounts {
             if let Some(k) = Resource::from_key(key) {
                 amounts[k as usize] = v.min(MOST);
@@ -228,6 +228,8 @@ pub struct Caves {
     pub lakes: u8,
     pub everywhere: [u8; 4],
     pub entrances: u8,
+    pub dripstone: u8,
+    pub lush: u8,
 }
 
 impl Default for Caves {
@@ -246,6 +248,8 @@ impl From<&terrain::caves::CaveSettings> for Caves {
             lakes: c.lakes,
             everywhere: c.everywhere,
             entrances: c.entrances,
+            dripstone: c.dripstone,
+            lush: c.lush,
         }
     }
 }
@@ -261,6 +265,8 @@ impl From<&Caves> for terrain::caves::CaveSettings {
             lakes: c.lakes.min(100),
             everywhere: c.everywhere,
             entrances: c.entrances.min(100),
+            dripstone: c.dripstone.min(100),
+            lush: c.lush.min(100),
         }
     }
 }

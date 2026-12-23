@@ -685,6 +685,8 @@ fn caves_end_in_lakes_of_water_and_lava() {
     let mut settings = Settings::default();
     settings.caves.everywhere = [255, 255, 0, 0];
     settings.caves.lakes = 100;
+    // Water pockets in the stone go higher; this is about the lakes.
+    settings.resources.amounts.insert("water_pockets".into(), 0);
     let mut p = Project::flat(settings, 160, 160, 90.0).unwrap();
     let (world, report) = p.to_world().unwrap();
     assert!(report.water_blocks > 200, "{}", report.water_blocks);
@@ -705,6 +707,31 @@ fn caves_end_in_lakes_of_water_and_lava() {
     let old: crate::Caves =
         serde_json::from_str(r#"{"seed":1,"lowest":-58,"water_below":30}"#).unwrap();
     assert_eq!(old.lakes, terrain::caves::CaveSettings::default().lakes);
+}
+
+#[test]
+fn exports_dress_caves_as_dripstone_or_lush_caves() {
+    for (dripstone, lush, name) in [
+        (100, 0, "minecraft:pointed_dripstone"),
+        (0, 100, "minecraft:moss_block"),
+    ] {
+        let mut settings = Settings::default();
+        settings.caves.everywhere = [255, 255, 0, 0];
+        settings.caves.dripstone = dripstone;
+        settings.caves.lush = lush;
+        let mut p = Project::flat(settings, 96, 96, 90.0).unwrap();
+        let (world, report) = p.to_world().unwrap();
+        assert!(
+            report.dripstone_blocks + report.lush_blocks > 100,
+            "{} {}",
+            report.dripstone_blocks,
+            report.lush_blocks
+        );
+        let found = (-48..48).any(|x| {
+            (-48..48).any(|z| (-60..88).any(|y| world.block(world.get(x, y, z)).name == name))
+        });
+        assert!(found, "{name} in the world");
+    }
 }
 
 #[test]

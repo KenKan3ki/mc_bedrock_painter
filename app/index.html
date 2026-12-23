@@ -359,9 +359,12 @@
           <label class="field">Lava at or below y <input name="lava" type="number" min="-64" max="319" /></label>
           <label class="field">Underground lakes (%) <input name="lakes" type="number" min="0" max="100" /></label>
           <label class="field" title="Patches where a cave near the top opens in a wide mouth, to the sky or a hillside. Everywhere else the ground above is kept, also beside each column, so no small holes show in slopes and cliffs.">Cave mouths (%) <input name="entrances" type="number" min="0" max="100" /></label>
+          <label class="field" title="How much of the caves are dripstone caves: dripstone on the floor and ceiling, with stalactites and stalagmites">Dripstone caves (%) <input name="dripstone" type="number" min="0" max="100" /></label>
+          <label class="field" title="How much of the caves are lush caves: moss, azalea, cave vines with glow berries, spore blossoms and clay under water">Lush caves (%) <input name="lush" type="number" min="0" max="100" /></label>
           <label class="field">Pattern number <input name="seed" type="number" min="0" max="4294967295" /></label>
         </div>
-        <p class="hint">Cave mouths are the places where caves near the top open wide to the air;
+        <p class="hint">Dripstone and lush caves come in big patches, so a cave changes as it runs from one into the next.
+          Cave mouths are the places where caves near the top open wide to the air;
           elsewhere the ground kept over caves is also kept beside them, so slopes and cliffs show no small holes.
           With 0 blocks kept, caves and caverns can break through the surface anywhere.
           Nothing opens up next to the sea, so it can't drain in. Below the lava height every cave is lava,

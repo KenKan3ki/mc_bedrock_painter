@@ -294,6 +294,7 @@ const painter = (globalThis as any).bedrockPainter as
       save(name: string, data: Uint8Array): Promise<string | null>;
       toMap(name: string, data: Uint8Array): Promise<string>;
       downloadTextures?(onProgress: (done: number, total: number) => void): Promise<Uint8Array>;
+      pickPackFolder?(): Promise<Uint8Array | null>;
     }
   | undefined;
 async function download(name: string, data: Uint8Array) {
@@ -462,6 +463,21 @@ $<HTMLInputElement>('packZip').addEventListener('change', e => {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (f) choosePack(async () => filesFromZip(new Uint8Array(await f.arrayBuffer())));
 });
+// Inside Bedrock Painter the app picks and reads the folder itself.
+if (painter?.pickPackFolder) {
+  const pick = painter.pickPackFolder;
+  $<HTMLInputElement>('packDir').addEventListener('click', async e => {
+    e.preventDefault();
+    try {
+      const zip = await pick();
+      if (zip) choosePack(async () => filesFromZip(zip));
+    } catch (err) {
+      const st = $('packStatus');
+      st.className = 'warn';
+      st.textContent = 'Could not read that folder: ' + ((err as Error)?.message ?? err);
+    }
+  });
+}
 $<HTMLInputElement>('packDir').addEventListener('change', e => {
   const fs = (e.target as HTMLInputElement).files;
   if (fs?.length) choosePack(() => filesFromBrowser(fs));

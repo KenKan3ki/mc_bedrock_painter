@@ -846,6 +846,44 @@ fn trees(
     })
 }
 
+/// The blocks of scattered objects an export puts in an area, for the 3D view: 12 bytes
+/// each, x and z (32-bit), the y of its bottom (16-bit), then 1 for a thin slab (a patch or
+/// moss carpet) or 0 for a whole block, and its index into [`terrain::paint::Stuff::ALL`].
+#[tauri::command(async)]
+fn scatter(
+    state: State<'_, Shared>,
+    x0: i32,
+    z0: i32,
+    w: usize,
+    h: usize,
+) -> Result<Response, String> {
+    use terrain::paint::Stuff;
+    if w * h > 1024 * 1024 {
+        return Err("too many columns asked for at once".into());
+    }
+    with_project(&state, |p| {
+        let blocks = p.scatter_in(x0, z0, w, h).map_err(|e| e.to_string())?;
+        let mut out = Vec::with_capacity(blocks.len() * 12);
+        for (x, y, z, stuff, flat) in blocks {
+            out.extend_from_slice(&x.to_le_bytes());
+            out.extend_from_slice(&z.to_le_bytes());
+            out.extend_from_slice(&(y as i16).to_le_bytes());
+            out.push(u8::from(flat));
+            out.push(Stuff::ALL.iter().position(|&s| s == stuff).unwrap_or(0) as u8);
+        }
+        Ok(Response::new(out))
+    })
+}
+
+/// The colours of [`scatter`]'s blocks, in [`terrain::paint::Stuff::ALL`] order.
+#[tauri::command]
+fn scatter_colours() -> Vec<[u8; 3]> {
+    terrain::paint::Stuff::ALL
+        .iter()
+        .map(|s| s.colour())
+        .collect()
+}
+
 #[tauri::command(async)]
 fn height_at(state: State<'_, Shared>, x: i32, z: i32) -> Result<Option<f32>, String> {
     with_project(&state, |p| p.height(x, z).map_err(|e| e.to_string()))
@@ -1269,6 +1307,24 @@ async fn download_textures(
         })
     })
     .await?;
+    Ok(Response::new(zip))
+}
+
+/// Lets the user pick a resource pack folder for the structure editor and returns its JSON
+/// and picture files as a zip, or no bytes at all when the dialog was cancelled.
+#[tauri::command]
+async fn pick_pack_folder(app: tauri::AppHandle) -> Result<Response, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(dir) = app
+        .dialog()
+        .file()
+        .set_title("Pick the resource pack folder (the one with blocks.json in it)")
+        .blocking_pick_folder()
+    else {
+        return Ok(Response::new(Vec::new()));
+    };
+    let dir = dir.into_path().map_err(|e| e.to_string())?;
+    let zip = background(move || textures::zip_folder(&dir)).await?;
     Ok(Response::new(zip))
 }
 
@@ -1700,6 +1756,9 @@ struct ExportReport {
     ore_blocks: usize,
     diamonds: usize,
     geodes: usize,
+    dripstone_blocks: usize,
+    lush_blocks: usize,
+    pockets: usize,
     spawn: [i32; 3],
     seconds: f32,
 }
@@ -1773,6 +1832,9 @@ async fn export_world(
             ore_blocks: report.ore_blocks,
             diamonds: report.diamonds,
             geodes: report.geodes,
+            dripstone_blocks: report.dripstone_blocks,
+            lush_blocks: report.lush_blocks,
+            pockets: report.pockets,
             spawn: [x, y, z],
             seconds: start.elapsed().as_secs_f32(),
         })
@@ -1849,6 +1911,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             set_limit,
             clear_selection,
+            pick_pack_folder,
+            scatter,
+            scatter_colours,
             info,
             heightmap_info,
             new_from_heightmap,

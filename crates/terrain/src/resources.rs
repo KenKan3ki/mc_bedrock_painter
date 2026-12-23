@@ -37,10 +37,12 @@ pub enum Resource {
     Andesite,
     Tuff,
     Geodes,
+    WaterPockets,
+    LavaPockets,
 }
 
 impl Resource {
-    pub const ALL: [Resource; 15] = [
+    pub const ALL: [Resource; 17] = [
         Resource::Coal,
         Resource::Copper,
         Resource::Iron,
@@ -56,6 +58,8 @@ impl Resource {
         Resource::Andesite,
         Resource::Tuff,
         Resource::Geodes,
+        Resource::WaterPockets,
+        Resource::LavaPockets,
     ];
 
     /// The name shown to people.
@@ -76,6 +80,8 @@ impl Resource {
             Resource::Andesite => "Andesite",
             Resource::Tuff => "Tuff",
             Resource::Geodes => "Amethyst geodes",
+            Resource::WaterPockets => "Water pockets",
+            Resource::LavaPockets => "Lava pockets",
         }
     }
 
@@ -97,6 +103,8 @@ impl Resource {
             Resource::Andesite => "andesite",
             Resource::Tuff => "tuff",
             Resource::Geodes => "geodes",
+            Resource::WaterPockets => "water_pockets",
+            Resource::LavaPockets => "lava_pockets",
         }
     }
 
@@ -120,6 +128,8 @@ impl Resource {
             Resource::Granite | Resource::Diorite | Resource::Andesite => "big pockets, y 0 to 128",
             Resource::Tuff => "big pockets in deepslate",
             Resource::Geodes => "y -58 to 30, about one in 24 chunks",
+            Resource::WaterPockets => "small, shut in the stone, y 4 to 56",
+            Resource::LavaPockets => "small, shut in the stone, y -54 to -2",
         }
     }
 
@@ -135,7 +145,7 @@ pub struct ResourceSettings {
     pub seed: u32,
     /// How much of each kind, in [`Resource::ALL`] order, as a percent of the game's
     /// amount: 100 is the game's own, 0 none, at most [`MOST`].
-    pub amounts: [u16; 15],
+    pub amounts: [u16; 17],
     /// Stone below y 0 becomes deepslate, with deepslate ores.
     pub deepslate: bool,
 }
@@ -147,7 +157,7 @@ impl Default for ResourceSettings {
     fn default() -> Self {
         ResourceSettings {
             seed: 1,
-            amounts: [100; 15],
+            amounts: [100; 17],
             deepslate: true,
         }
     }
@@ -397,6 +407,8 @@ pub struct Placed {
     /// Diamond ore blocks, as one of the ores.
     pub diamonds: usize,
     pub geodes: usize,
+    /// Water and lava pockets.
+    pub pockets: usize,
 }
 
 /// Places the resources of the chunk at chunk position (`cx`, `cz`), whose columns are
@@ -530,9 +542,81 @@ pub fn place(
                     placed.geodes += geode(ids, chunk, (bx, bz), (x, y, z), radius, &mut rng);
                 }
             }
+
+            // Small water and lava pockets, shut in the stone so they don't run into caves:
+            // the game's springs and underground lava, kept where they can't flood anything.
+            for (kind, salt, per_chunk, (lo, hi)) in [
+                (Resource::WaterPockets, 0x3A7u32, 0.4f32, (4, 56)),
+                (Resource::LavaPockets, 0x1A7, 0.3, (-54, -2)),
+            ] {
+                let amount = settings.amount(kind) * richness;
+                let mut rng = Rng::new(settings.seed ^ salt, ccx, ccz, 0);
+                if amount <= 0.0 || rng.unit() >= amount * per_chunk {
+                    continue;
+                }
+                let x = ccx * 16 + rng.below(16) as i32;
+                let z = ccz * 16 + rng.below(16) as i32;
+                let y = lo + rng.below((hi - lo + 1) as u32) as i32;
+                let radius = 1.3 + rng.unit() * 1.5;
+                if !top(x, z).is_some_and(|t| t >= y + radius as i32 + 4) {
+                    continue;
+                }
+                let fill = if kind == Resource::WaterPockets {
+                    ids.water
+                } else {
+                    ids.lava
+                };
+                placed.pockets += pocket(ids, chunk, (bx, bz), (x, y, z), radius, fill);
+            }
         }
     }
     placed
+}
+
+/// Fills a small blob of stone round `at` with `fill`, leaving out every block that touches
+/// air or the chunk's edge (where the next chunk's caves can't be seen), so the pocket stays
+/// shut in. Returns 1 when any block was filled.
+fn pocket(
+    ids: &Ids,
+    chunk: &mut Chunk,
+    (bx, bz): (i32, i32),
+    (x, y, z): (i32, i32, i32),
+    radius: f32,
+    fill: u16,
+) -> usize {
+    let r = radius.ceil() as i32;
+    let mut any = false;
+    for dy in -r..=r {
+        for dz in -r..=r {
+            for dx in -r..=r {
+                let (fx, fy, fz) = (dx as f32, dy as f32 / 0.7, dz as f32);
+                if fx * fx + fy * fy + fz * fz > radius * radius {
+                    continue;
+                }
+                let (vx, vy, vz) = (x + dx, y + dy, z + dz);
+                let (lx, lz) = (vx - bx, vz - bz);
+                if !(1..15).contains(&lx)
+                    || !(1..15).contains(&lz)
+                    || vy <= MIN_Y + 1
+                    || vy >= MAX_Y
+                {
+                    continue;
+                }
+                let (lx, lz) = (lx as usize, lz as usize);
+                let here = chunk.get(lx, vy, lz);
+                let stony = ids.is_stone(here)
+                    || here == ids.granite
+                    || here == ids.diorite
+                    || here == ids.andesite
+                    || here == ids.tuff;
+                if stony && !touches_air(chunk, lx, vy, lz) {
+                    chunk.set(lx, vy, lz, fill);
+                    any = true;
+                }
+            }
+        }
+    }
+    usize::from(any)
 }
 
 /// Whether a block of the chunk has air on any of its six sides.
@@ -911,7 +995,7 @@ mod tests {
             }
         }
         let settings = ResourceSettings {
-            amounts: [MOST; 15],
+            amounts: [MOST; 17],
             ..ResourceSettings::default()
         };
         place(
@@ -969,11 +1053,68 @@ mod tests {
     }
 
     #[test]
+    fn water_and_lava_pockets_stay_shut_in_the_stone() {
+        let mut world = World::new("t");
+        let only = |r: Resource| {
+            let mut a = [0; 17];
+            a[r as usize] = MOST;
+            ResourceSettings {
+                amounts: a,
+                deepslate: false,
+                ..ResourceSettings::default()
+            }
+        };
+        let (mut water, mut lava) = (0, 0);
+        for cz in 0..6 {
+            for cx in 0..6 {
+                for (r, total) in [
+                    (Resource::WaterPockets, &mut water),
+                    (Resource::LavaPockets, &mut lava),
+                ] {
+                    let (mut c, ids) = stone_chunk(&mut world, 120);
+                    // A cave through the chunk at both depths.
+                    for z in 0..16 {
+                        for y in [-30, 30] {
+                            c.set(8, y, z, 0);
+                        }
+                    }
+                    place(
+                        &only(r),
+                        62,
+                        &ids,
+                        &mut c,
+                        (cx, cz),
+                        |_, _| Some(120),
+                        |_, _| 255,
+                    );
+                    let fill = if r == Resource::WaterPockets {
+                        ids.water
+                    } else {
+                        ids.lava
+                    };
+                    *total += count(&c, fill);
+                    for z in 0..16 {
+                        for x in 0..16 {
+                            for y in MIN_Y + 1..120 {
+                                if c.get(x, y, z) == fill {
+                                    assert!(!touches_air(&c, x, y, z), "{r:?} next to air");
+                                    assert!((1..15).contains(&x) && (1..15).contains(&z));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(water > 20 && lava > 20, "water {water}, lava {lava}");
+    }
+
+    #[test]
     fn geodes_are_shells_of_basalt_calcite_and_amethyst() {
         let mut world = World::new("t");
         let settings = ResourceSettings {
             amounts: {
-                let mut a = [0; 15];
+                let mut a = [0; 17];
                 a[Resource::Geodes as usize] = MOST;
                 a
             },

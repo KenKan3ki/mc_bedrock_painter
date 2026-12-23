@@ -145,9 +145,108 @@ pub fn download(progress: impl Fn(usize, usize) + Sync) -> Result<Vec<u8>, Strin
         .into_inner())
 }
 
+/// The most a pack folder may hold of the files the editor reads, so a wrong pick (a whole
+/// drive) stops quickly.
+const FOLDER_LIMIT: u64 = 400 * 1024 * 1024;
+
+/// Packs a resource pack folder's JSON and picture files into a zip, paths kept relative to
+/// the folder, for the structure editor. The folder picker in the window's own file input
+/// doesn't hand a folder's files over on every system, so the app reads the folder itself.
+pub fn zip_folder(root: &std::path::Path) -> Result<Vec<u8>, String> {
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let stored =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let mut total = 0u64;
+    let mut dirs = vec![root.to_path_buf()];
+    let mut any_blocks = false;
+    while let Some(dir) = dirs.pop() {
+        let entries = std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_symlink() {
+                continue;
+            }
+            if kind.is_dir() {
+                dirs.push(path);
+                continue;
+            }
+            let ext = path
+                .extension()
+                .map(|e| e.to_string_lossy().to_ascii_lowercase())
+                .unwrap_or_default();
+            if !matches!(ext.as_str(), "json" | "png" | "tga" | "jpg" | "jpeg") {
+                continue;
+            }
+            let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+            total += size;
+            if total > FOLDER_LIMIT {
+                return Err(
+                    "that folder is too big to be a resource pack; pick the pack's own folder"
+                        .into(),
+                );
+            }
+            let rel = path
+                .strip_prefix(root)
+                .map_err(|e| e.to_string())?
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            any_blocks |= rel.ends_with("blocks.json");
+            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            zip.start_file(rel, stored)
+                .and_then(|_| zip.write_all(&bytes).map_err(Into::into))
+                .map_err(|e| format!("could not read the pack: {e}"))?;
+        }
+    }
+    if !any_blocks {
+        return Err(
+            "no blocks.json in that folder; pick the vanilla resource pack's folder".into(),
+        );
+    }
+    Ok(zip
+        .finish()
+        .map_err(|e| format!("could not read the pack: {e}"))?
+        .into_inner())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pack_folder_comes_back_as_a_zip_of_its_json_and_pictures() {
+        let root = std::env::temp_dir().join(format!("pack-folder-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("textures/blocks")).unwrap();
+        std::fs::write(root.join("blocks.json"), b"{}").unwrap();
+        std::fs::write(root.join("textures/terrain_texture.json"), b"{}").unwrap();
+        std::fs::write(root.join("textures/blocks/stone.png"), b"png").unwrap();
+        std::fs::write(root.join("notes.txt"), b"left out").unwrap();
+        let bytes = zip_folder(&root).unwrap();
+        let mut names: Vec<String> = zip::ZipArchive::new(Cursor::new(bytes))
+            .unwrap()
+            .file_names()
+            .map(|n| n.unwrap().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "blocks.json",
+                "textures/blocks/stone.png",
+                "textures/terrain_texture.json"
+            ]
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+        let empty = std::env::temp_dir().join(format!("pack-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&empty).unwrap();
+        assert!(zip_folder(&empty).is_err());
+        std::fs::remove_dir_all(&empty).unwrap();
+    }
 
     #[test]
     fn finds_every_picture_named_in_terrain_texture() {

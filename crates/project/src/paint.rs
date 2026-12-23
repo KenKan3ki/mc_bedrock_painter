@@ -91,6 +91,10 @@ pub struct PaintDab {
     pub erase: bool,
 }
 
+/// One block of a scattered object for the 3D view: x, y, z, what it is made of, and whether
+/// it is a thin slab (see [`Project::scatter_in`]).
+pub type ScatterBlock = (i32, i32, i32, terrain::paint::Stuff, bool);
+
 impl Project {
     /// The id of a named layer, if the project has it.
     pub fn layer_id(&self, name: &str) -> Option<LayerId> {
@@ -262,6 +266,69 @@ impl Project {
                 }
                 if let Some(k) = terrain::paint::pick_tree(x, z, &weights) {
                     out.push((x, z, kinds[k].0));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The blocks of the scattered objects an export puts in an area, for the 3D view: each
+    /// block's x, y and z, what it is made of, and whether it is flat (a patch, which takes
+    /// the place of the ground's top block, or moss carpet). A flat one's y is where its
+    /// thin slab sits. Objects at or under the sea are left out.
+    pub fn scatter_in(
+        &mut self,
+        x0: i32,
+        z0: i32,
+        w: usize,
+        h: usize,
+    ) -> Result<Vec<ScatterBlock>> {
+        let kinds: Vec<(Feature, LayerId)> = Feature::SCATTER
+            .into_iter()
+            .filter_map(|f| self.layer_id(f.name()).map(|id| (f, id)))
+            .collect();
+        let mut out = Vec::new();
+        if kinds.is_empty() {
+            return Ok(out);
+        }
+        let sea = self.settings.sea_level;
+        let top_at = |p: &mut Self, x: i32, z: i32| -> Result<Option<i32>> {
+            Ok(p.height(x, z)?
+                .map(|h| terrain::generate::to_block(terrain::generate::to_steps(h))))
+        };
+        for z in z0..z0 + h as i32 {
+            for x in x0..x0 + w as i32 {
+                for &(f, id) in &kinds {
+                    let d = self.layer(x, z, id)?;
+                    if !terrain::paint::scatter_at(f, x, z, d) || self.near_structure(x, z) {
+                        continue;
+                    }
+                    let Some(top) = top_at(self, x, z)? else {
+                        continue;
+                    };
+                    if top < sea {
+                        continue;
+                    }
+                    let lying = f == Feature::FallenLogs;
+                    for piece in terrain::paint::scatter_shape(f, x, z) {
+                        let (px, pz) = (x + piece.dx, z + piece.dz);
+                        let Some(own) = top_at(self, px, pz)? else {
+                            continue;
+                        };
+                        if own < sea || (lying && own != top) {
+                            continue;
+                        }
+                        let carpet = piece.block == terrain::paint::Stuff::MossCarpet;
+                        let y = if piece.dy == 0 {
+                            // On the top face of the ground block it replaces.
+                            own + 1
+                        } else if carpet && !lying {
+                            own + piece.dy
+                        } else {
+                            top + piece.dy
+                        };
+                        out.push((px, y, pz, piece.block, piece.dy == 0 || carpet));
+                    }
                 }
             }
         }
