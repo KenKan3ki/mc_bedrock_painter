@@ -330,6 +330,8 @@ export interface ObjectSet {
   amount: number;
   random_turn: boolean;
   sink: number;
+  /** How far apart they stand, % of their width (100 fully apart); null is the kind's own (trees 65, scatter 100). */
+  spacing?: number | null;
 }
 
 export interface ObjectSets {

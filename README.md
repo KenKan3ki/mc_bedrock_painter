@@ -77,7 +77,10 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
    - **Your own…**, under Trees or Scatter, makes a kind of your own from one or more
      `.mcstructure` files (pick several at once). Each one painted gets one of them, picked by
      its **Pick chance** slider in **Edit…**, which also sets how many there are at full
-     density, whether each is turned a random way, and how far it sinks into the ground. They
+     density, whether each is turned a random way, and how far it sinks into the ground.
+     **Spacing** keeps them apart by the blocks they really fill (not the air in the
+     structure): 100% keeps each one fully clear of the next, lower lets them tuck in so tree
+     crowns meet like in a forest, 0% lets them overlap. Trees start at 65%, the rest at 100%. They
      keep off water and structures, and their bottom reaches down to the ground on slopes.
    - While any paint tool is picked (Ground, Biome, Trees, Scatter, Caves, Resources or
      Presets), the rest of the map turns dark grey and that tool's paint shows in a strong

@@ -958,6 +958,20 @@ function showObjectAmount() {
 }
 objectsField<HTMLInputElement>("amount").addEventListener("input", showObjectAmount);
 
+function showObjectSpacing() {
+  const v = Number(objectsField<HTMLInputElement>("spacing").value);
+  $("object-spacing-out").textContent = `${v}%`;
+  $("object-spacing-hint").textContent =
+    v === 0
+      ? "They can overlap."
+      : v < 100
+        ? "They tuck in closer than their own width, so their edges can meet."
+        : v === 100
+          ? "Each one keeps its blocks fully clear of the next."
+          : "They keep extra room between them.";
+}
+objectsField<HTMLInputElement>("spacing").addEventListener("input", showObjectSpacing);
+
 async function editObjectSet() {
   const set = pickedSet();
   if (!set) return;
@@ -967,8 +981,10 @@ async function editObjectSet() {
   objectsField<HTMLInputElement>("amount").value = String(Math.max(1, Math.round(set.amount * 100)));
   objectsField<HTMLInputElement>("random_turn").checked = set.random_turn;
   objectsField<HTMLInputElement>("sink").value = String(set.sink);
+  objectsField<HTMLInputElement>("spacing").value = String(set.spacing ?? (set.kind === "tree" ? 65 : 100));
   $("objects-error").textContent = "";
   showObjectAmount();
+  showObjectSpacing();
   showVariants();
   objectsDialog.showModal();
 }
@@ -1025,6 +1041,7 @@ objectsForm.addEventListener("submit", async (e) => {
     amount: Number(objectsField<HTMLInputElement>("amount").value) / 100,
     random_turn: objectsField<HTMLInputElement>("random_turn").checked,
     sink: clamp(sink, -64, 64),
+    spacing: clamp(Number(objectsField<HTMLInputElement>("spacing").value), 0, 200),
   };
   try {
     objectSetsChanged(await api.updateObjectSet(set));

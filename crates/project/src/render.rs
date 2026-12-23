@@ -210,8 +210,16 @@ impl Project {
             .map(|(s, id)| (s.clone(), id))
             .collect();
         let mut own = vec![None::<([u8; 3], u8, bool)>; size * size];
-        let painted_sets = self.painted_sets();
-        let builtin_trees = self.tree_layers();
+        // Close up, the exact columns an export starts one of your own on, after spacing.
+        let starts: std::collections::HashMap<(i32, i32), usize> =
+            if lod == 0 && !own_sets.is_empty() {
+                self.object_starts(bx, bz, bx + TILE as i32, bz + TILE as i32)?
+                    .into_iter()
+                    .map(|(x, z, i)| ((x, z), i))
+                    .collect()
+            } else {
+                Default::default()
+            };
         for (set, id) in &own_sets {
             let placeable = set.variants.iter().any(|v| v.chance > 0.0);
             for pz in 0..size {
@@ -224,9 +232,9 @@ impl Project {
                     }
                     let exact = lod == 0
                         && placeable
-                        && self
-                            .set_at(x, z, &painted_sets, &builtin_trees)?
-                            .is_some_and(|i| self.objects[i].id == set.id);
+                        && starts
+                            .get(&(x, z))
+                            .is_some_and(|&i| self.objects[i].id == set.id);
                     own[j] = Some((set.colour(), d, exact));
                 }
             }

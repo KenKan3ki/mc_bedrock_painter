@@ -49,7 +49,16 @@ pub struct ObjectSet {
     pub random_turn: bool,
     /// Blocks each one sinks into the ground.
     pub sink: i32,
+    /// How far apart they stand, as a percent of their width (the blocks they really
+    /// fill, not the air in the structure's box): 100 keeps them fully apart, less lets
+    /// them tuck in, 0 lets them overlap. `None` is the kind's own: 65 for trees, whose
+    /// crowns meet in a forest, and 100 for scattered objects.
+    #[serde(default)]
+    pub spacing: Option<u16>,
 }
+
+/// The most spacing, as a percent of an object's width.
+pub const MOST_SPACING: u16 = 200;
 
 /// At full amount and full density, one column in this many starts an object.
 pub const ONE_IN: f32 = 12.0;
@@ -73,6 +82,16 @@ impl ObjectSet {
             ObjectKind::Tree => [28, 92, 40],
             ObjectKind::Scatter => [150, 140, 125],
         }
+    }
+
+    /// How far apart they stand, as a percent of their width.
+    pub fn spacing(&self) -> u16 {
+        self.spacing
+            .unwrap_or(match self.kind {
+                ObjectKind::Tree => 65,
+                ObjectKind::Scatter => 100,
+            })
+            .min(MOST_SPACING)
     }
 
     fn salt(&self) -> u64 {
@@ -158,6 +177,7 @@ impl Project {
             },
             random_turn: true,
             sink: 0,
+            spacing: None,
         });
         self.unsaved = true;
         Ok(id)
@@ -198,6 +218,7 @@ impl Project {
                     ..v
                 })
                 .collect(),
+            spacing: set.spacing.map(|s| s.min(MOST_SPACING)),
             ..set
         };
         self.unsaved = true;
@@ -289,32 +310,26 @@ impl Project {
     /// Every object an export places standing on columns `from` to `to` (not included),
     /// over the whole map's depth.
     pub(crate) fn object_roots(&mut self, from: i32, to: i32) -> Result<Vec<Root>> {
-        let sets = self.painted_sets();
-        if sets.is_empty() || from >= to {
+        if self.painted_sets().is_empty() || from >= to {
             return Ok(Vec::new());
         }
         let area = self.export_area()?;
-        let builtin = self.tree_layers();
+        let starts = self.object_starts(from, area.z0, to, area.z0 + area.height as i32)?;
         let mut roots = Vec::new();
-        for z in area.z0..area.z0 + area.height as i32 {
-            for x in from..to {
-                let Some(i) = self.set_at(x, z, &sets, &builtin)? else {
-                    continue;
-                };
-                let set = &self.objects[i];
-                let Some(variant) = set.variant_at(x, z) else {
-                    continue;
-                };
-                let (turn, mirror) = set.turn_at(x, z);
-                roots.push(Root {
-                    x,
-                    z,
-                    set: i,
-                    variant,
-                    turn,
-                    mirror,
-                });
-            }
+        for (x, z, i) in starts {
+            let set = &self.objects[i];
+            let Some(variant) = set.variant_at(x, z) else {
+                continue;
+            };
+            let (turn, mirror) = set.turn_at(x, z);
+            roots.push(Root {
+                x,
+                z,
+                set: i,
+                variant,
+                turn,
+                mirror,
+            });
         }
         Ok(roots)
     }
@@ -381,17 +396,125 @@ impl Project {
         w: usize,
         h: usize,
     ) -> Result<Vec<(i32, i32, u32)>> {
+        let starts = self.object_starts(x0, z0, x0 + w as i32, z0 + h as i32)?;
+        Ok(starts
+            .into_iter()
+            .map(|(x, z, i)| (x, z, self.objects[i].id))
+            .collect())
+    }
+
+    /// How wide each set's objects are, in blocks: the widest of its variants, counting
+    /// only the blocks they really fill, either way round so turning doesn't matter.
+    fn set_widths(&self) -> Vec<f32> {
+        self.objects
+            .iter()
+            .map(|set| {
+                set.variants
+                    .iter()
+                    .filter_map(|v| self.structure(&v.structure))
+                    .map(filled_width)
+                    .fold(0.0, f32::max)
+            })
+            .collect()
+    }
+
+    /// The objects starting in columns `x0` to `x1` and `z0` to `z1` (ends not included),
+    /// each with its set's index, after keeping them apart by each set's spacing. Where two
+    /// would stand too close, the one with the lower draw (a number fixed per column) gives
+    /// way, but only to one that stays: that is worked out in three rounds, each looking at
+    /// the last, which comes close to placing them one by one from the highest draw down
+    /// while still never leaving two too close. Each round looks one spacing further out,
+    /// so every area asked for gets the same answer where they meet, and the map, the 3D
+    /// view and every strip of an export agree.
+    pub(crate) fn object_starts(
+        &mut self,
+        x0: i32,
+        z0: i32,
+        x1: i32,
+        z1: i32,
+    ) -> Result<Vec<(i32, i32, usize)>> {
+        const ROUNDS: i32 = 3;
         let sets = self.painted_sets();
+        if sets.is_empty() || x0 >= x1 || z0 >= z1 {
+            return Ok(Vec::new());
+        }
         let builtin = self.tree_layers();
-        let mut out = Vec::new();
-        for z in z0..z0 + h as i32 {
-            for x in x0..x0 + w as i32 {
+        // The distance each set keeps between centres.
+        let apart: Vec<f32> = self
+            .set_widths()
+            .into_iter()
+            .zip(&self.objects)
+            .map(|(w, s)| w * f32::from(s.spacing()) / 100.0)
+            .collect();
+        let reach = sets
+            .iter()
+            .map(|&(i, _)| apart[i])
+            .fold(0.0, f32::max)
+            .ceil() as i32;
+        let border = reach * ROUNDS;
+        let mut all = Vec::new();
+        for z in z0 - border..z1 + border {
+            for x in x0 - border..x1 + border {
                 if let Some(i) = self.set_at(x, z, &sets, &builtin)? {
-                    out.push((x, z, self.objects[i].id));
+                    all.push((x, z, i));
                 }
             }
         }
-        Ok(out)
+        let inside =
+            |&(x, z, _): &(i32, i32, usize)| (x0..x1).contains(&x) && (z0..z1).contains(&z);
+        if reach == 0 {
+            all.retain(inside);
+            return Ok(all);
+        }
+        // For each start, the starts with a higher draw too close to it.
+        let cell = reach.max(1);
+        let mut cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+        for (n, &(x, z, _)) in all.iter().enumerate() {
+            cells
+                .entry((x.div_euclid(cell), z.div_euclid(cell)))
+                .or_default()
+                .push(n);
+        }
+        let draw = |x: i32, z: i32| (hash01(x, z, 0x5ace_0b1e), x, z);
+        let higher: Vec<Vec<usize>> = all
+            .iter()
+            .map(|&(x, z, i)| {
+                let mine = draw(x, z);
+                let (cx, cz) = (x.div_euclid(cell), z.div_euclid(cell));
+                let mut out = Vec::new();
+                for ax in cx - 1..=cx + 1 {
+                    for az in cz - 1..=cz + 1 {
+                        for &m in cells.get(&(ax, az)).into_iter().flatten() {
+                            let (ox, oz, oi) = all[m];
+                            if (ox, oz) == (x, z) || draw(ox, oz) <= mine {
+                                continue;
+                            }
+                            let keep = (apart[i] + apart[oi]) / 2.0;
+                            let (dx, dz) = ((ox - x) as f32, (oz - z) as f32);
+                            if dx * dx + dz * dz < keep * keep {
+                                out.push(m);
+                            }
+                        }
+                    }
+                }
+                out
+            })
+            .collect();
+        // Round by round: a start stays when none of the higher ones near it stayed in the
+        // round before. An odd number of rounds never leaves two too close.
+        let mut stays = vec![true; all.len()];
+        for _ in 0..ROUNDS {
+            stays = higher
+                .iter()
+                .map(|h| !h.iter().any(|&m| stays[m]))
+                .collect();
+        }
+        Ok(all
+            .into_iter()
+            .zip(stays)
+            .filter(|(s, keep)| *keep && inside(s))
+            .map(|(s, _)| s)
+            .collect())
     }
 
     /// Places `roots` in the world, keeping to the x columns in `strip`. Gives how many
@@ -458,6 +581,30 @@ impl Project {
         }
         placed
     }
+}
+
+/// How wide a structure's real blocks are, the wider of east-west and north-south, leaving
+/// out air, structure void and structure blocks. 1 for a structure with none.
+fn filled_width(s: &Structure) -> f32 {
+    let (mut x0, mut x1, mut z0, mut z1) = (i32::MAX, i32::MIN, i32::MAX, i32::MIN);
+    for x in 0..s.size[0] {
+        for y in 0..s.size[1] {
+            for z in 0..s.size[2] {
+                let Ok(p) = usize::try_from(s.blocks[s.index(x, y, z)]) else {
+                    continue;
+                };
+                let Some(b) = s.palette.get(p) else { continue };
+                if b.is_air() || is_left_out(b) {
+                    continue;
+                }
+                (x0, x1, z0, z1) = (x0.min(x), x1.max(x), z0.min(z), z1.max(z));
+            }
+        }
+    }
+    if x0 > x1 {
+        return 1.0;
+    }
+    ((x1 - x0 + 1).max(z1 - z0 + 1)) as f32
 }
 
 /// A turned variant's real blocks as world ids, and its lowest layer with any.
@@ -551,6 +698,77 @@ mod tests {
             }
         }
         (logs, cobbles, report.objects)
+    }
+
+    /// A solid block of stone, `w` wide and deep, with a ring of air round it in the box.
+    fn rock(w: i32) -> Vec<u8> {
+        let mut s = Structure::new([w + 4, 2, w + 4]);
+        let stone = s.palette_id(&Block::new("stone"));
+        let air = s.palette_id(&Block::air());
+        s.blocks.fill(air);
+        for x in 2..w + 2 {
+            for z in 2..w + 2 {
+                for y in 0..2 {
+                    s.set(x, y, z, stone);
+                }
+            }
+        }
+        s.to_bytes()
+    }
+
+    #[test]
+    fn spacing_keeps_objects_apart_by_their_real_blocks() {
+        let mut p = slope();
+        let id = p.add_object_set("Rocks", ObjectKind::Scatter).unwrap();
+        p.add_object_variants(id, vec![("rock".into(), rock(5))])
+            .unwrap();
+        let mut set = p.object_set(id).unwrap().clone();
+        set.amount = 1.0;
+        p.update_object_set(set.clone()).unwrap();
+        paint(&mut p, id);
+        assert_eq!(
+            p.object_set(id).unwrap().spacing(),
+            100,
+            "scatter starts at 100%"
+        );
+
+        let min_gap = |starts: &[(i32, i32, usize)]| {
+            let mut least = f32::MAX;
+            for (n, a) in starts.iter().enumerate() {
+                for b in &starts[n + 1..] {
+                    let d = (((a.0 - b.0).pow(2) + (a.1 - b.1).pow(2)) as f32).sqrt();
+                    least = least.min(d);
+                }
+            }
+            least
+        };
+        let apart = p.object_starts(-40, -40, 40, 40).unwrap();
+        // The box is 9 wide, but the rock fills 5: that's the width kept.
+        assert!(min_gap(&apart) >= 5.0, "{}", min_gap(&apart));
+        assert!(apart.len() > 60, "{}", apart.len());
+
+        set.spacing = Some(0);
+        p.update_object_set(set.clone()).unwrap();
+        let close = p.object_starts(-40, -40, 40, 40).unwrap();
+        assert!(
+            close.len() > apart.len() * 2,
+            "{} {}",
+            close.len(),
+            apart.len()
+        );
+        assert!(min_gap(&close) < 5.0);
+
+        // Any area gives the same starts where they meet, so map tiles and export strips agree.
+        set.spacing = Some(150);
+        p.update_object_set(set).unwrap();
+        let whole = p.object_starts(-40, -40, 40, 40).unwrap();
+        let mut halves = p.object_starts(-40, -40, 0, 40).unwrap();
+        halves.extend(p.object_starts(0, -40, 40, 40).unwrap());
+        halves.sort();
+        let mut whole_sorted = whole.clone();
+        whole_sorted.sort();
+        assert_eq!(halves, whole_sorted);
+        assert!(min_gap(&whole) >= 7.5, "{}", min_gap(&whole));
     }
 
     #[test]

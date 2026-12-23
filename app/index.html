@@ -441,6 +441,9 @@
         </div>
         <label class="slider"><span>How many at full density <output id="object-amount-out">40</output></span>
           <input type="range" name="amount" min="1" max="100" value="40" /></label>
+        <label class="slider" title="How far apart they stand, measured on the blocks they really fill (not the air in the structure). 100% keeps them fully apart; lower lets them tuck in closer, so tree crowns meet like in a forest; 0% lets them overlap."><span>Spacing <output id="object-spacing-out">100%</output></span>
+          <input type="range" name="spacing" min="0" max="200" step="5" value="100" /></label>
+        <p class="hint" id="object-spacing-hint"></p>
         <label class="check"><input type="checkbox" name="random_turn" checked /> Turn each one a random way</label>
         <label class="field">Sink into the ground (blocks) <input name="sink" type="number" min="-64" max="64" value="0" /></label>
         <p class="error" id="objects-error"></p>

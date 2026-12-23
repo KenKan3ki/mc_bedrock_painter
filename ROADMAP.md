@@ -205,6 +205,11 @@ Ideas suggested while building, worked on after the phases above.
   noticeable" (Suggested Dec 23, 2026) Trees now grow one to a 5 x 5 square, trunks at least 3 blocks
   apart whatever their kind, your own trees included. Every paint tool highlights its paint:
   the map goes dark, paint shows bright with a light edge inside and a dark line outside.
+- **Done Dec 23, 2026.** Spacing for your own trees and objects: "add a slider that allows us to
+  set it ourselves. that would fix it no?" (Suggested Dec 23, 2026, after "same for custom rocks,
+  bushes, etc...?" and "should they not use the structure blocks area instead of just a 5x5?")
+  **Spacing** in Edit… for each of your own kinds, measured on the blocks a structure really
+  fills: 100% fully apart, lower tucks in, 0% overlaps; trees start at 65%, scatter at 100%.
 - **Done Dec 23, 2026.** Better structures: "Structures can be improved i'm sure" (Suggested Dec 23,
   2026) The list shows each structure from above, with a search box once there are six or more;
   **Copy** (Ctrl/Cmd + D) places another with the same settings; **Turn each new one at random**
