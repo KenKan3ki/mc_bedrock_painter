@@ -45,9 +45,10 @@ jobs:
             name: windows
             tauri-args: --bundles nsis
           # GitHub's Mac machines are often all busy: a job that gets none in 15 minutes is
-          # cancelled ("not acquired by Runner"). So three kinds of Mac each try to build the
-          # same Apple Silicon (M1 and newer) app, and any one that finishes is enough. The
-          # Intel Mac builds it for Apple Silicon; the other two are Apple Silicon Macs.
+          # cancelled ("not acquired by Runner"). So two kinds of Mac each try to build the
+          # same Apple Silicon (M1 and newer) app, and either one that finishes is enough. The
+          # Intel Mac builds it for Apple Silicon; the other is an Apple Silicon Mac. (GitHub
+          # no longer offers macos-14.)
           - os: macos-15-intel
             name: macos
             rust-targets: aarch64-apple-darwin
@@ -55,9 +56,6 @@ jobs:
             tauri-args: --target aarch64-apple-darwin --bundles app,dmg
           - os: macos-15
             name: macos-from-macos-15
-            tauri-args: --bundles app,dmg
-          - os: macos-14
-            name: macos-from-macos-14
             tauri-args: --bundles app,dmg
           - os: ubuntu-22.04
             name: linux
