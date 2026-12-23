@@ -738,6 +738,7 @@ fn exports_get_ores_and_painting_makes_a_place_richer_or_poorer() {
         outline: crate::Outline::Square,
         fade: crate::Fade::Hard,
         angle: 0.0,
+        ..Default::default()
     };
     let dab = |x: f32, more: bool, erase: bool| PaintDab {
         paint: Paint::Resources(more),

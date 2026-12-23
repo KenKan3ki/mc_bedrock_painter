@@ -53,6 +53,7 @@ impl Paint {
             ),
             "resources" => Paint::Resources(value == 0),
             "objects" => Paint::Objects(value),
+            "selection" => Paint::Selection,
             other => return Err(Error::Format(format!("unknown layer {other}"))),
         })
     }

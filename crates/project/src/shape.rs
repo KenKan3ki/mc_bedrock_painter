@@ -238,6 +238,8 @@ pub struct Shape {
     pub fade: Fade,
     /// Clockwise on the map, in degrees.
     pub angle: f32,
+    /// Where the brush is allowed to work.
+    pub limit: crate::Limit,
 }
 
 impl Default for Shape {
@@ -246,6 +248,7 @@ impl Default for Shape {
             outline: Outline::Round,
             fade: Fade::Smooth,
             angle: 0.0,
+            limit: crate::Limit::default(),
         }
     }
 }
@@ -313,6 +316,7 @@ mod tests {
             outline: Outline::Square,
             fade: Fade::Hard,
             angle: 0.0,
+            ..Default::default()
         };
         assert_eq!(square.weight(7.0, 7.0, 8.0), 1.0, "corner");
         assert_eq!(
@@ -352,6 +356,7 @@ mod tests {
             outline: Outline::Picture(Arc::new(mask)),
             fade: Fade::Smooth,
             angle: 0.0,
+            ..Default::default()
         };
         assert!(shape.weight(-5.0, 0.0, 10.0) > 0.99, "white side");
         assert!(shape.weight(5.0, 0.0, 10.0) < 0.01, "black side");

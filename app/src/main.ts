@@ -16,6 +16,7 @@ import {
   type AutoPaint,
   type LandOptions,
   type LandPreset,
+  type Limit,
   type Mode,
   type ObjectSet,
   type ObjectSets,
@@ -114,6 +115,7 @@ const TOOL_NAMES: Record<Tool, string> = {
   caves: "Paint caves",
   resources: "Resources",
   presets: "Paint preset",
+  select: "Select",
   structure: "Structures",
 };
 const TOOL_HINTS: Record<Tool, string> = {
@@ -144,6 +146,9 @@ const TOOL_HINTS: Record<Tool, string> = {
   presets:
     "Paints everything in the picked preset in one stroke: its ground, biome, trees, scatter and more, " +
     "each up to its own density. Erase takes it all away. New… makes a preset.",
+  select:
+    "Paints the selection, the blue area on the map. It isn't put in the world: it only limits the other brushes. " +
+    "Open “Only paint where…” below and pick Only inside it or Only outside it. Erase (X) takes part of it away.",
   structure:
     "Click the map to place the picked structure. Click one to pick it, drag to move it. " +
     "Press , and . to turn it, M to mirror it, Delete to take it off.",
@@ -249,6 +254,7 @@ async function reloadPalettes() {
   palettes = await api.palettes();
   const count = palettes.terrains.length;
   if (choice.ground > count) choice.ground = 8;
+  fillLimitGrounds();
   to3d.refreshAll();
   showSwatches();
 }
@@ -264,7 +270,9 @@ function setTool(t: Tool) {
     b.classList.toggle("active", b.dataset.tool === t);
   });
   $("tool-hint").textContent = TOOL_HINTS[t];
-  $("paint-panel").hidden = !isPaint(t);
+  $("paint-panel").hidden = !isPaint(t) && t !== "select";
+  $("swatches").hidden = t === "select";
+  $("select-actions").hidden = t !== "select";
   $("object-actions").hidden = t !== "trees" && t !== "scatter";
   $("preset-actions").hidden = t !== "presets";
   $("cave-actions").hidden = t !== "caves";
@@ -276,7 +284,7 @@ function setTool(t: Tool) {
     showStructures();
   } else layer.ghost = null;
   // Ground types and biomes are painted fully inside the brush; strength is for the rest.
-  $("strength-wrap").hidden = t === "ground" || t === "biome";
+  $("strength-wrap").hidden = t === "ground" || t === "biome" || t === "select";
   // A preset carries a density for each kind of paint in it.
   $("density-wrap").hidden = t !== "trees" && t !== "scatter" && t !== "caves" && t !== "resources";
   showSwatches();
@@ -290,6 +298,102 @@ setTool("raise");
 function radius() {
   return Number(radiusInput.value);
 }
+
+// ---- Only paint where… (brush limits, like WorldPainter's brush options) ----
+
+const limitInput = <T extends HTMLElement = HTMLInputElement>(id: string) => $<T>(`limit-${id}`);
+
+/** The limits as the form shows them. */
+function readLimit(): Limit {
+  const num = (id: string, lo: number, hi: number) => clamp(Number(limitInput(id).value) || 0, lo, hi);
+  const groundRule = limitInput<HTMLSelectElement>("ground-rule").value;
+  const slopeRule = limitInput<HTMLSelectElement>("slope-rule").value;
+  return {
+    selection: limitInput<HTMLSelectElement>("selection").value as Limit["selection"],
+    at_or_above: limitInput("above-on").checked ? num("above", -64, 320) : null,
+    at_or_below: limitInput("below-on").checked ? num("below", -64, 320) : null,
+    feather: num("feather", 0, 64),
+    ground:
+      groundRule === "any"
+        ? null
+        : { only: groundRule === "only", ground: Number(limitInput<HTMLSelectElement>("ground").value) },
+    slope: slopeRule === "any" ? null : { steeper: slopeRule === "steeper", degrees: num("slope", 0, 89) },
+  };
+}
+
+/** Says, under the brush settings, which limits are on, so a brush that seems to do nothing
+ * has its reason in view. */
+function showLimits() {
+  const l = readLimit();
+  limitInput("ground-wrap").hidden = l.ground === null;
+  limitInput("slope-wrap").hidden = l.slope === null;
+  const parts: string[] = [];
+  if (l.selection === "inside") parts.push("inside the selection");
+  if (l.selection === "outside") parts.push("outside the selection");
+  if (l.at_or_above !== null) parts.push(`at or above y ${l.at_or_above}`);
+  if (l.at_or_below !== null) parts.push(`at or below y ${l.at_or_below}`);
+  if (l.ground) {
+    const g = limitInput<HTMLSelectElement>("ground");
+    const name = g.selectedOptions[0]?.textContent ?? "that ground";
+    parts.push(`${l.ground.only ? "only on" : "not on"} ${name.toLowerCase()}`);
+  }
+  if (l.slope) parts.push(`${l.slope.steeper ? "steeper" : "flatter"} than ${l.slope.degrees}°`);
+  const summary = $("limits-summary");
+  summary.hidden = parts.length === 0;
+  summary.textContent = `Brushes only paint ${parts.join(", ")}.`;
+  return l;
+}
+
+function sendLimits() {
+  const l = showLimits();
+  queue(() => api.setLimit(l));
+}
+
+/** Fills the ground type list from the palettes. */
+function fillLimitGrounds() {
+  const select = limitInput<HTMLSelectElement>("ground");
+  const was = select.value;
+  select.replaceChildren();
+  const add = (value: number, label: string) => {
+    const o = document.createElement("option");
+    o.value = String(value);
+    o.textContent = label;
+    select.append(o);
+  };
+  add(0, "Not painted (picked by itself)");
+  palettes?.terrains.forEach((t, i) => add(i + 1, t.name));
+  if ([...select.options].some((o) => o.value === was)) select.value = was;
+}
+
+for (const id of ["selection", "above-on", "above", "below-on", "below", "feather", "ground-rule", "ground", "slope-rule", "slope"]) {
+  limitInput(id).addEventListener("change", sendLimits);
+  limitInput(id).addEventListener("input", () => showLimits());
+}
+// Typing a height ticks its box.
+limitInput("above").addEventListener("input", () => {
+  limitInput("above-on").checked = true;
+});
+limitInput("below").addEventListener("input", () => {
+  limitInput("below-on").checked = true;
+});
+$("limits-clear").addEventListener("click", () => {
+  limitInput<HTMLSelectElement>("selection").value = "anywhere";
+  limitInput("above-on").checked = false;
+  limitInput("below-on").checked = false;
+  limitInput("feather").value = "0";
+  limitInput<HTMLSelectElement>("ground-rule").value = "any";
+  limitInput<HTMLSelectElement>("slope-rule").value = "any";
+  sendLimits();
+});
+$("clear-selection").addEventListener("click", () => {
+  queue(async () => {
+    const changed = await api.clearSelection();
+    map.invalidate(changed);
+    update(await api.info());
+  });
+});
+fillLimitGrounds();
+showLimits();
 function setRadius(r: number) {
   radiusInput.value = String(clamp(Math.round(r), 1, 200));
   $("radius-out").textContent = radiusInput.value;
@@ -1916,7 +2020,11 @@ function showStructures() {
     note.textContent = info ? "No structures yet." : "Open a project first.";
     box.append(note);
   }
+  const find = $<HTMLInputElement>("structure-find");
+  find.hidden = structureList.length < 6;
+  const words = find.hidden ? "" : find.value.trim().toLowerCase();
   for (const s of structureList) {
+    if (words && !s.name.toLowerCase().includes(words) && s.name !== pickedName) continue;
     const b = document.createElement("button");
     b.type = "button";
     b.classList.toggle("active", s.name === pickedName);
@@ -1925,7 +2033,18 @@ function showStructures() {
     const small = document.createElement("small");
     small.textContent = sizeText(s);
     b.title = `${s.size[0]} wide, ${s.size[2]} deep, ${s.size[1]} high`;
-    b.append(name, small);
+    // A small picture of it from above.
+    const thumb = document.createElement("canvas");
+    thumb.width = 36;
+    thumb.height = 36;
+    void layer.thumbnail(s.name).then((pic) => {
+      if (!pic) return;
+      const ctx = thumb.getContext("2d")!;
+      const k = Math.min(36 / pic.width, 36 / pic.height);
+      ctx.imageSmoothingEnabled = k < 1;
+      ctx.drawImage(pic, (36 - pic.width * k) / 2, (36 - pic.height * k) / 2, pic.width * k, pic.height * k);
+    });
+    b.append(thumb, name, small);
     b.addEventListener("click", () => {
       pickedName = s.name;
       layer.selected = null;
@@ -1944,6 +2063,7 @@ function showStructures() {
   clearBox.checked = shown.clear;
   $("mirror").classList.toggle("active", shown.mirror);
   $("remove-placement").hidden = !p;
+  $("copy-placement").hidden = !p;
   $("placement-title").textContent = p
     ? `${p.structure} at x ${p.x}, z ${p.z}. Drag it to move it.`
     : pickedName
@@ -2023,9 +2143,36 @@ async function structureDown(wx: number, wz: number) {
     placed(await api.placeStructure(placement));
     // Stay ready to place more; a click on one picks it.
     layer.selected = null;
+    if (randomTurn.checked) {
+      next.turn = Math.floor(Math.random() * 4);
+      next.mirror = Math.random() < 0.5;
+    }
     showStructures();
   });
 }
+
+const randomTurn = $<HTMLInputElement>("structure-random");
+randomTurn.addEventListener("change", () => {
+  if (randomTurn.checked) {
+    next.turn = Math.floor(Math.random() * 4);
+    next.mirror = Math.random() < 0.5;
+    showStructures();
+  }
+});
+$("structure-find").addEventListener("input", () => showStructures());
+
+/** Places a copy of the picked placement just east of it, with the same settings. */
+function copyPlacement() {
+  const p = layer.picked;
+  if (!p) return;
+  const { footprint, id: _, ...rest } = p;
+  const placement: Placement = { ...rest, id: 0, x: p.x + footprint.width + 2 };
+  structureChange(async () => {
+    placed(await api.placeStructure(placement));
+    say(`Placed a copy of ${p.structure}. Drag it where you want it.`);
+  });
+}
+$("copy-placement").addEventListener("click", () => copyPlacement());
 
 function dragTo(wx: number, wz: number) {
   const p = layer.placements.find((q) => q.id === dragging?.id);
@@ -2338,6 +2485,17 @@ function addDab(x: number, z: number) {
       density: 1,
       erase: eraseBox.checked,
     });
+  } else if (tool === "select") {
+    pendingPaint.push({
+      layer: "selection",
+      value: 0,
+      x,
+      z,
+      radius: radius(),
+      strength: 1,
+      density: 1,
+      erase: eraseBox.checked,
+    });
   } else if (isPaint(tool)) {
     const own = pickedSet();
     const layer =
@@ -2387,7 +2545,12 @@ function startStroke(x: number, z: number) {
   painting = true;
   last = { x, z };
   strokeSeed = Math.floor(Math.random() * 2 ** 31);
-  const name = isPaint(tool) && eraseBox.checked ? TOOL_NAMES[tool].replace("Paint", "Erase") : TOOL_NAMES[tool];
+  const name =
+    tool === "select" && eraseBox.checked
+      ? "Unselect"
+      : isPaint(tool) && eraseBox.checked
+        ? TOOL_NAMES[tool].replace("Paint", "Erase")
+        : TOOL_NAMES[tool];
   const flatten = tool === "flatten";
   const sea = info?.settings.sea_level ?? 62;
   queue(() => api.beginStroke(name));
@@ -2542,6 +2705,9 @@ window.addEventListener("keydown", (e) => {
   } else if (mod && k === "e") {
     e.preventDefault();
     exportWorld();
+  } else if (mod && k === "d" && tool === "structure") {
+    e.preventDefault();
+    copyPlacement();
   } else if (mod) {
     return;
   } else if (e.key === " " && !e.repeat) {
@@ -2578,6 +2744,8 @@ window.addEventListener("keydown", (e) => {
     setTool("resources");
   } else if (k === "p") {
     setTool("presets");
+  } else if (k === "l") {
+    setTool("select");
   } else if (tool === "structure" && e.key === ",") {
     void turnStructure(-1);
   } else if (tool === "structure" && e.key === ".") {

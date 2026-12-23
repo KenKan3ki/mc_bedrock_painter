@@ -201,12 +201,17 @@ Ideas suggested while building, worked on after the phases above.
   noticeable" (Suggested Dec 23, 2026) Trees now grow one to a 5 x 5 square, trunks at least 3 blocks
   apart whatever their kind, your own trees included. Every paint tool highlights its paint:
   the map goes dark, paint shows bright with a light edge inside and a dark line outside.
-- Better structures: "Structures can be improved i'm sure" (Suggested Dec 23, 2026)
-- Brush options like WorldPainter's: "theses could also be good to have, and I dont know what the
-  inside/outside selection does. can you make it more clear" (Suggested Dec 23, 2026): brush
-  rotation and intensity; paint only inside or outside a selection (with a selection tool and
-  plain labels); only at or above / at or below a height, with feather; only on / except on a
-  ground type; only above / below a slope in degrees.
+- **Done Dec 23, 2026.** Better structures: "Structures can be improved i'm sure" (Suggested Dec 23,
+  2026) The list shows each structure from above, with a search box once there are six or more;
+  **Copy** (Ctrl/Cmd + D) places another with the same settings; **Turn each new one at random**
+  gives every new one a random turn and mirror.
+- **Done Dec 23, 2026.** Brush options like WorldPainter's: "theses could also be good to have, and I
+  dont know what the inside/outside selection does. can you make it more clear" (Suggested Dec 23,
+  2026): brush rotation and intensity (Turn, now in 5° steps, and Strength were there already);
+  a **Select** tool (L) that paints a blue selection; **Only paint where…** with Selection (only
+  inside it / only outside it, explained in plain words), at or above / at or below a y with a
+  soft edge, only on / except on a ground type, and steeper / flatter than an angle. A blue line
+  says which limits are on.
 - **Done Dec 22, 2026.** Better cave break-ins: "For the canyon walls, i made the “blocks before
   caves” setting to like 3. Could you make the cave breakins better?" (Suggested Dec 22, 2026)
   Caves now open to the air only in **Cave mouths** (a new % in Cave settings, 30 to start):

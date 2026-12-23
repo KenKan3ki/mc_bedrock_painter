@@ -127,8 +127,29 @@ impl Project {
                 passes: 2,
             }),
         };
+        // The brush limits, worked out before the rain falls.
+        let w = (area.x1 - area.x0 + 1) as usize;
+        let allowed = match self.check(&shape.limit) {
+            Some(c) => {
+                let mut v = Vec::with_capacity(w * (area.z1 - area.z0 + 1) as usize);
+                for z in area.z0..=area.z1 {
+                    for x in area.x0..=area.x1 {
+                        v.push(c.at(self, x, z)?);
+                    }
+                }
+                Some(v)
+            }
+            None => None,
+        };
         self.erode(area, &erosion, |x, z| {
-            shape.weight(x as f32 + 0.5 - dab.x, z as f32 + 0.5 - dab.z, r)
+            let k = match &allowed {
+                Some(v) if (area.x0..=area.x1).contains(&x) && (area.z0..=area.z1).contains(&z) => {
+                    v[(z - area.z0) as usize * w + (x - area.x0) as usize]
+                }
+                Some(_) => 0.0,
+                None => 1.0,
+            };
+            k * shape.weight(x as f32 + 0.5 - dab.x, z as f32 + 0.5 - dab.z, r)
         })
     }
 }

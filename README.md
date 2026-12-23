@@ -6,7 +6,7 @@ hand-shaped world on Bedrock is to build the world file itself.
 
 **Status:** phase 6 of the plan. The **Bedrock Painter** app opens a window with a map you can
 paint on: raise, lower, smooth, flatten and add noise, paint ground types, biomes, trees and
-plants, with undo and redo and a 3D view beside the map that updates while you paint, then
+plants, with undo and redo and a 3D view in its own window that updates while you paint, then
 export a Bedrock world. Under it, a Rust library writes Bedrock worlds and the `bpaint`
 command-line tool turns heightmap images into terrain.
 
@@ -79,9 +79,11 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
      its **Pick chance** slider in **Edit…**, which also sets how many there are at full
      density, whether each is turned a random way, and how far it sinks into the ground. They
      keep off water and structures, and their bottom reaches down to the ground on slopes.
-   - While Trees, Scatter, Caves or Resources is picked, the rest of the map turns mostly grey
-     and that tool's paint shows in a strong colour with a light edge, so even thin paint stands
-     out.
+   - While any paint tool is picked (Ground, Biome, Trees, Scatter, Caves, Resources or
+     Presets), the rest of the map turns dark grey and that tool's paint shows in a strong
+     colour with a white edge and a dark line round it, so even thin paint stands out.
+     Trees never overlap: each spot of the map holds at most one tree, whatever kinds are
+     painted there.
    - **Presets** (or P) paints a mix in one stroke: a preset holds a ground type, a biome, and
      any trees, plants, scatter, your own kinds, caves or resources, each with its own density.
      **New…** and **Edit…** make and change them; Erase takes all of it away. Presets are saved
@@ -112,7 +114,7 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
    - **Brush shape** works for every tool. Pick round, square or one of eight picture brushes
      (mountain, mountain range, crater, hills, plateau, rocks, dunes, spots). Round and square
      have an **Edge**: smooth, straight, hard, dome or spike. **Turn** rotates the brush, and
-     the outline on the map shows its shape. **Add PNG…** makes a brush from any picture:
+     the outline on the map shows its shape (5° at a time). **Add PNG…** makes a brush from any picture:
      white paints fully, black not at all. The app keeps its own copy, and **Remove** deletes
      that copy.
    - **Make…** opens the brush maker, to draw a brush of your own. Paint white and black on a
@@ -122,6 +124,16 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
      of. **Invert**, **Blur** and **Fade edge** change the whole picture, and Ctrl+Z steps
      back. **Add to brushes** puts it in the list for next time too; **Save as PNG…** keeps a
      file to share.
+   - **Select** (or L) paints the selection, a blue area with a dashed edge. It isn't put in
+     the world; it only limits the other brushes. Erase (X) takes part of it away and
+     **Clear selection** all of it (Undo brings it back).
+   - **Only paint where…**, under the brush shape, keeps every brush and paint tool to part
+     of the map, like WorldPainter's brush options: **Selection** (only inside it, or only
+     outside it so the blue area is protected), **At or above y** and **At or below y** with a
+     **Soft edge** in blocks, **Ground** (only on, or except on, one ground type; "Not
+     painted" is the ground the export picks by itself) and **Slope** (steeper or flatter than
+     an angle; 45° climbs one block per block). A blue line under the brush settings says
+     which limits are on, and **Paint anywhere again** turns them all off.
 3. **Erode…** (or R) erodes a whole area at once: what's on screen, or the whole map. Rain
    carves valleys and leaves the soil it carries lower down; **Carving** sets how deep it cuts.
    **Crumble steep slopes** lets ground steeper than the angle you pick slide down. The map
@@ -135,9 +147,12 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
    blocks with Minecraft's vanilla textures: **Download textures** under Files gets them once
    from Mojang's own bedrock-samples on GitHub (about 1.5 MB) and the editor remembers them,
    or pick your own copy of the pack's `.zip` or folder. **Use on the map** adds what you built to this list.
+   The list shows each one from above, and a search box appears once there are six or more.
    Pick one in the list, and a dashed outline follows the mouse; click to place it. Click a
    placed one to pick it, drag it to move it, **Left** and **Right** (or , and .) turn it,
-   **Mirror** (or M) flips it, and Delete takes it off. **Ground** decides what happens under
+   **Mirror** (or M) flips it, **Copy** (Ctrl/Cmd + D) places another one with the same
+   settings beside it, and Delete takes it off. **Turn each new one at random** gives every
+   new one a random turn and mirror, so a village of the same house doesn't look copied. **Ground** decides what happens under
    it: **Fill under it** builds the ground up so nothing floats, **Flatten** levels a pad
    with a soft edge, and **As is** leaves the ground alone. **Sink** lowers it into the
    ground, and **Air in it clears the ground** empties rooms that would be full of dirt.
@@ -152,12 +167,15 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
    version of a pack replaces the old one. **Remove** takes a pack out; ground painted with
    its blocks stays painted and comes back if you add it again.
 6. Scroll to zoom. Drag with the right or middle button, or hold Space and drag, to move.
-7. **3D view** opens a 3D picture of what the map shows, beside it. It follows the map as you
-   move and zoom, and changes while you paint. Drag in it to turn, right-drag to move, scroll
-   to zoom. It shows painted ground and trees too. **Blocks near the middle** shows the
-   128 × 128 blocks around the middle as Minecraft-style blocks (flat colours, no textures),
-   with painted caves cut out of them down to 64 blocks under the ground, and their water
-   and lava shown.
+   **☰** (or Tab) folds the tools away to give the map the whole window.
+7. **3D view** (or V) opens a 3D picture of what the map shows in a window of its own, which
+   you can move to another screen. Drag in it to turn, right-drag to move, scroll to zoom. It
+   changes while you paint and shows painted ground, water, lakes and trees. **All in blocks**
+   (A) draws the whole view as Minecraft-style blocks (flat colours, no textures), with
+   block-shaped trees. **Follow the map** (M) keeps it on what the map shows as you move and
+   zoom. **Detailed blocks near the middle** (B) shows the 128 × 128 blocks around the middle
+   block by block, with painted caves cut out of them down to 64 blocks under the ground,
+   and their water and lava shown.
 8. **Open** opens a `.bpaint` project, or turns a Minecraft Bedrock world into a new project:
    pick its `.mcworld` file, a `.zip` with the world in it, or the `level.dat` inside a world
    folder. The project gets the world's land shape, its ground (grass, sand, stone, snow and
@@ -187,15 +205,16 @@ first time: on a Mac, open the app, then go to System Settings > Privacy & Secur
 | Ctrl/Cmd + N, O, E | New, open, export |
 | 1 to 5 | Raise, lower, smooth, flatten, noise |
 | 6, 7, 8, 9, 0 | Ground, biome, trees, erode, structures |
-| C, S, O | Caves, scatter, resources |
+| C, S, O, P, L | Caves, scatter, resources, presets, select |
 | R | Erode a whole area |
 | X | Erase on or off |
 | [ and ] | Smaller or bigger brush |
 | , and . | Turn the brush 15° left or right (a structure: a quarter turn) |
-| M, Delete, Esc | Structures: mirror, take off, let go of the picked one |
+| M, Ctrl/Cmd + D, Delete, Esc | Structures: mirror, copy, take off, let go of the picked one |
 | F, + and − | Show the whole map, zoom in, zoom out |
-| V | Show or hide the 3D view |
-| B | Blocks near the middle of the 3D view, on or off |
+| V | Open the 3D view window |
+| Tab | Fold the tools away, or back |
+| A, M, B (in the 3D window) | All in blocks, follow the map, detailed blocks near the middle |
 
 The map is coloured by height (sand, grass, rock, snow; blue under the sea) and shaded as if
 lit from the north-west. Starting the app with a `.bpaint` file's path, such as

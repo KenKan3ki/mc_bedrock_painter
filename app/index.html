@@ -50,6 +50,7 @@
           <button data-tool="caves" title="Paint caves, caverns, chasms and overhangs (C)">Caves</button>
           <button data-tool="resources" title="Ores, dirt, gravel, other stone and geodes underground (O)">Resources</button>
           <button data-tool="presets" title="Paint a mix of ground, biome, trees, scatter and more in one stroke (P)">Presets</button>
+          <button data-tool="select" title="Paint the selection: a blue area that limits where the other brushes work (L)">Select</button>
         </div>
         <div id="paint-panel" hidden>
           <div class="swatches" id="swatches" role="listbox" aria-label="What to paint"></div>
@@ -65,6 +66,9 @@
           <div class="brush-actions" id="cave-actions" hidden>
             <button id="cave-settings" title="Depth, lava, the pattern, and caves under the whole map">Cave settings…</button>
           </div>
+          <div class="brush-actions" id="select-actions" hidden>
+            <button id="clear-selection" title="Take the whole selection away (Undo brings it back)">Clear selection</button>
+          </div>
           <div class="brush-actions" id="resource-actions" hidden>
             <button id="resource-settings" title="How much of each ore and stone under the whole map, deepslate, and the pattern">Resource settings…</button>
           </div>
@@ -74,6 +78,7 @@
           <button data-tool="structure" title="Place, move and turn structures (0)">Structures</button>
         </div>
         <div id="structure-panel" hidden>
+          <input type="search" id="structure-find" placeholder="Find a structure…" aria-label="Find a structure" hidden />
           <div class="swatches structure-list" id="structure-list" role="listbox" aria-label="Structures in this project"></div>
           <div class="brush-actions">
             <button id="import-structure" title="Add a structure saved with a structure block or /structure save">Import…</button>
@@ -99,7 +104,9 @@
             <input id="structure-sink" type="number" min="-64" max="64" step="1" value="0" />
           </label>
           <label class="check"><input type="checkbox" id="structure-clear" checked /> Air in it clears the ground</label>
+          <label class="check" title="Each new one you place gets a random turn and mirror, so a village of the same house doesn't look copied"><input type="checkbox" id="structure-random" /> Turn each new one at random</label>
           <div class="brush-actions">
+            <button id="copy-placement" title="Place a copy of it beside it, with the same settings (Ctrl+D)" hidden>Copy</button>
             <button id="remove-placement" title="Take it off the map (Delete)" hidden>Take off the map</button>
           </div>
         </div>
@@ -143,8 +150,59 @@
         </label>
         <label class="slider">
           <span>Turn <output id="angle-out">0°</output></span>
-          <input id="angle" type="range" min="0" max="345" step="15" value="0" />
+          <input id="angle" type="range" min="0" max="355" step="5" value="0" />
         </label>
+        <details id="limits">
+          <summary>Only paint where…</summary>
+          <p class="hint">These keep every brush and paint tool to part of the map. Leave them off to paint anywhere.</p>
+          <label class="row-field" title="The selection is the blue area you paint with the Select tool (L)">
+            <span>Selection</span>
+            <select id="limit-selection">
+              <option value="anywhere">Doesn't matter</option>
+              <option value="inside">Only inside it</option>
+              <option value="outside">Only outside it</option>
+            </select>
+          </label>
+          <p class="hint" id="limit-selection-hint">The selection is a blue area you paint with the Select tool (L). It isn't in the world: it only limits brushes. <b>Only inside it</b>: brushes work only in the blue area. <b>Only outside it</b>: they work everywhere else, so the blue area is protected.</p>
+          <label class="row-field" title="Only where the ground is at this height or higher">
+            <span><input type="checkbox" id="limit-above-on" /> At or above y</span>
+            <input id="limit-above" type="number" min="-64" max="319" step="1" value="80" />
+          </label>
+          <label class="row-field" title="Only where the ground is at this height or lower">
+            <span><input type="checkbox" id="limit-below-on" /> At or below y</span>
+            <input id="limit-below" type="number" min="-64" max="319" step="1" value="62" />
+          </label>
+          <label class="row-field" title="Past a height limit, the brush fades out over this many blocks instead of stopping at once">
+            <span>Soft edge (blocks)</span>
+            <input id="limit-feather" type="number" min="0" max="64" step="1" value="0" />
+          </label>
+          <label class="row-field">
+            <span>Ground</span>
+            <select id="limit-ground-rule">
+              <option value="any">Any ground</option>
+              <option value="only">Only on</option>
+              <option value="except">Except on</option>
+            </select>
+          </label>
+          <label class="row-field" id="limit-ground-wrap" hidden title="Ground painted with the Ground tool. Not painted is the ground the export picks by itself (grass, sand, stone).">
+            <span>Ground type</span>
+            <select id="limit-ground"></select>
+          </label>
+          <label class="row-field">
+            <span>Slope</span>
+            <select id="limit-slope-rule">
+              <option value="any">Any slope</option>
+              <option value="steeper">Steeper than</option>
+              <option value="flatter">Flatter than</option>
+            </select>
+          </label>
+          <label class="row-field" id="limit-slope-wrap" hidden title="0° is flat, 45° climbs one block for each block across, 90° is a wall">
+            <span>Angle (degrees)</span>
+            <input id="limit-slope" type="number" min="0" max="89" step="1" value="30" />
+          </label>
+          <div class="brush-actions"><button id="limits-clear">Paint anywhere again</button></div>
+        </details>
+        <p class="hint limits-on" id="limits-summary" hidden></p>
         </div>
         <p class="hint" id="tool-hint"></p>
         <label class="check"><input type="checkbox" id="show-biomes" /> Show painted biomes on the map</label>

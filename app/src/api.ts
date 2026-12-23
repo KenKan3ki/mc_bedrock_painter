@@ -16,9 +16,21 @@ export type Tool =
   | "caves"
   | "resources"
   | "presets"
+  | "select"
   | "structure";
 /** Tools that paint a layer instead of shaping the ground. */
 export type PaintTool = "ground" | "biome" | "trees" | "scatter" | "caves" | "resources" | "presets";
+
+/** Where every brush may work (project::Limit). */
+export interface Limit {
+  selection: "anywhere" | "inside" | "outside";
+  at_or_above: number | null;
+  at_or_below: number | null;
+  feather: number;
+  /** ground: 1-based painted ground type, 0 for ground that isn't painted. */
+  ground: { only: boolean; ground: number } | null;
+  slope: { steeper: boolean; degrees: number } | null;
+}
 
 /** How painted caves are carved (see terrain::caves::CaveSettings). */
 export interface Caves {
@@ -117,7 +129,7 @@ export interface Dab {
 }
 
 export interface PaintDab {
-  layer: "terrain" | "biome" | "feature" | "cave" | "resources" | "objects" | "preset";
+  layer: "terrain" | "biome" | "feature" | "cave" | "resources" | "objects" | "preset" | "selection";
   /** The ground type or biome (1-based), the tree or plant id, or your own set's id. */
   value: number;
   x: number;
@@ -396,6 +408,8 @@ export const api = {
   paintDabs: (dabs: PaintDab[]) => invoke<[number, number][]>("paint_dabs", { dabs }),
   brushes: () => invoke<BrushItem[]>("brushes"),
   setBrush: (id: string, fade: Fade, angle: number) => invoke<void>("set_brush", { id, fade, angle }),
+  setLimit: (limit: Limit) => invoke<void>("set_limit", { limit }),
+  clearSelection: () => invoke<[number, number][]>("clear_selection"),
   /** Adds a PNG brush and returns its id. */
   addBrush: (path: string) => invoke<string>("add_brush", { path }),
   removeBrush: (id: string) => invoke<void>("remove_brush", { id }),

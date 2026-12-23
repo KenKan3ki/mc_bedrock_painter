@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use project::newmap::{AutoPaint, land_presets as land_presets_list};
 use project::{
-    Area, Dab, Erosion, Fade, Footprint, Ground, Mask, Mode, ObjectKind, ObjectSet, Outline, Paint,
-    PaintDab, Placement, Preset, Project, Settings, Shape, StructureInfo, TILE, Tool,
+    Area, Dab, Erosion, Fade, Footprint, Ground, Limit, Mask, Mode, ObjectKind, ObjectSet, Outline,
+    Paint, PaintDab, Placement, Preset, Project, Settings, Shape, StructureInfo, TILE, Tool,
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -934,6 +934,7 @@ fn brush_items(session: &Session) -> Vec<BrushItem> {
             outline,
             fade,
             angle: 0.0,
+            limit: Limit::default(),
         }
         .thumbnail(THUMB)
     };
@@ -979,8 +980,28 @@ fn set_brush(state: State<'_, Shared>, id: String, fade: Fade, angle: f32) -> Re
         outline,
         fade,
         angle: angle.rem_euclid(360.0),
+        limit: session.shape.limit.clone(),
     };
     Ok(())
+}
+
+/// Sets where every brush is allowed to work (the brush options).
+#[tauri::command]
+fn set_limit(state: State<'_, Shared>, limit: Limit) -> Result<(), String> {
+    if limit.feather.is_nan() || limit.slope.is_some_and(|s| s.degrees.is_nan()) {
+        return Err("those brush options aren't numbers".into());
+    }
+    lock(&state).shape.limit = limit;
+    Ok(())
+}
+
+/// Clears the selection, as one undo step. Returns the tiles that changed.
+#[tauri::command]
+fn clear_selection(state: State<'_, Shared>) -> Result<Vec<[i32; 2]>, String> {
+    with_project(&state, |p| {
+        let tiles = p.clear_selection().map_err(|e| e.to_string())?;
+        Ok(tiles.into_iter().map(|(x, z)| [x, z]).collect())
+    })
 }
 
 /// Adds a PNG as a picture brush, keeping a copy so it is there next time. Returns its id.
@@ -1826,6 +1847,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            set_limit,
+            clear_selection,
             info,
             heightmap_info,
             new_from_heightmap,

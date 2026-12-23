@@ -61,6 +61,16 @@ export class StructureLayer {
     this.map.redraw();
   }
 
+  /** A structure's top view, unturned, for its picture in the list: when it is ready. */
+  async thumbnail(name: string): Promise<ImageBitmap | null> {
+    for (let tries = 0; tries < 50; tries++) {
+      const have = this.picture(name, 0, false);
+      if (have || this.pictures.has(`${name}|0|false`)) return have;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return null;
+  }
+
   private picture(name: string, turn: number, mirror: boolean): ImageBitmap | null {
     const k = `${name}|${turn}|${mirror}`;
     const have = this.pictures.get(k);

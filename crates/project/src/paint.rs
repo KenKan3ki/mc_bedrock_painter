@@ -17,6 +17,8 @@ pub const RESOURCES_LAYER: &str = "Resources";
 /// The layer saying where lakes above the sea are, and how high their water comes: 0 for
 /// none, else the y of the water is [`terrain::generate::LAKE_BASE`] plus the value.
 pub const LAKE_LAYER: &str = "Lake water";
+/// The selection: an area painted only to limit where other brushes work.
+pub const SELECTION_LAYER: &str = "Selection";
 
 /// What a paint brush puts down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +37,8 @@ pub enum Paint {
     Resources(bool),
     /// One of the project's own sets of trees or objects, by id, with a density.
     Objects(u32),
+    /// The selection, which only limits where other brushes work.
+    Selection,
 }
 
 impl Paint {
@@ -46,6 +50,7 @@ impl Paint {
             Paint::Cave(c) => c.name().into(),
             Paint::Resources(_) => RESOURCES_LAYER.into(),
             Paint::Objects(id) => crate::objects::layer_name(id).into(),
+            Paint::Selection => SELECTION_LAYER.into(),
         }
     }
 
@@ -54,7 +59,11 @@ impl Paint {
         let ok = match self {
             Paint::Terrain(v) => (1..=ground_types).contains(&(v as usize)),
             Paint::Biome(v) => (1..=BIOMES.len()).contains(&(v as usize)),
-            Paint::Feature(_) | Paint::Cave(_) | Paint::Resources(_) | Paint::Objects(_) => true,
+            Paint::Feature(_)
+            | Paint::Cave(_)
+            | Paint::Resources(_)
+            | Paint::Objects(_)
+            | Paint::Selection => true,
         };
         if ok {
             Ok(())
@@ -121,15 +130,32 @@ impl Project {
             (dab.z - reach).floor() as i32,
         );
         let (x1, z1) = ((dab.x + reach).ceil() as i32, (dab.z + reach).ceil() as i32);
+        // The selection brush ignores the limits, which are about the selection.
+        let check = match dab.paint {
+            Paint::Selection => None,
+            _ => self.check(&shape.limit),
+        };
         let mut changed = std::collections::BTreeSet::new();
         for z in z0..=z1 {
             for x in x0..=x1 {
-                let weight = shape.weight(x as f32 + 0.5 - dab.x, z as f32 + 0.5 - dab.z, r);
+                let mut weight = shape.weight(x as f32 + 0.5 - dab.x, z as f32 + 0.5 - dab.z, r);
                 if weight <= 0.0 || self.height(x, z)?.is_none() {
                     continue;
                 }
+                if let Some(c) = &check {
+                    weight *= c.at(self, x, z)?;
+                    if weight <= 0.0 {
+                        continue;
+                    }
+                }
                 let current = self.layer(x, z, id)?;
                 let new = match dab.paint {
+                    Paint::Selection => {
+                        if weight < 0.2 {
+                            continue;
+                        }
+                        if dab.erase { 0 } else { 255 }
+                    }
                     Paint::Terrain(v) | Paint::Biome(v) => {
                         // Solid where the brush is strong, speckled where it fades, so
                         // edges blend.

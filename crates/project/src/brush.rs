@@ -125,13 +125,20 @@ impl Project {
             (pick(&sums) / pick(&counts).max(1.0)) as f32
         };
 
+        let check = self.check(&shape.limit);
         let mut changed = std::collections::BTreeSet::new();
         for z in z0..=z1 {
             for x in x0..=x1 {
                 let Some(current) = at(x, z) else { continue };
-                let weight = shape.weight(x as f32 + 0.5 - dab.x, z as f32 + 0.5 - dab.z, r);
+                let mut weight = shape.weight(x as f32 + 0.5 - dab.x, z as f32 + 0.5 - dab.z, r);
                 if weight <= 0.0 {
                     continue;
+                }
+                if let Some(c) = &check {
+                    weight *= c.at(self, x, z)?;
+                    if weight <= 0.0 {
+                        continue;
+                    }
                 }
                 let new = match dab.tool {
                     Tool::Raise => current + dab.strength * weight,

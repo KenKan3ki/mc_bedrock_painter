@@ -161,6 +161,21 @@ impl Project {
         let plants = sample(self, self.layer_id(Feature::Plants.name()))?;
         let resources = sample(self, self.layer_id(crate::paint::RESOURCES_LAYER))?;
         let lakes = sample(self, self.layer_id(crate::paint::LAKE_LAYER))?;
+        // The selection, with a border like the heights, so its edge shows across tiles.
+        let selection = match self.layer_id(crate::paint::SELECTION_LAYER) {
+            Some(id) => {
+                let mut v = vec![false; n * n];
+                for sz in 0..n {
+                    for sx in 0..n {
+                        let x = bx + (sx as i32 - 1) * step;
+                        let z = bz + (sz as i32 - 1) * step;
+                        v[sz * n + sx] = self.layer(x, z, id)? > 0;
+                    }
+                }
+                Some(v)
+            }
+            None => None,
+        };
         let mut caves = Vec::new();
         for c in Cave::ALL {
             if let Some(v) = sample(self, self.layer_id(c.name()))? {
@@ -543,6 +558,23 @@ impl Project {
                 } else if focused && next_to(&|f| f > 0) {
                     // A dark line just outside the paint, so its edge shows on any ground.
                     c = [15.0, 15.0, 20.0];
+                }
+                if let Some(sel) = &selection {
+                    let at = |dx: usize, dz: usize| sel[(pz + dz) * n + px + dx];
+                    if at(1, 1) {
+                        let edge = !(at(0, 1) && at(2, 1) && at(1, 0) && at(1, 2));
+                        c = if edge {
+                            // A dashed blue and white line round the selection.
+                            let (wx, wz) = (bx + px as i32 * step, bz + pz as i32 * step);
+                            if (wx + wz).div_euclid(4 * step) % 2 == 0 {
+                                [40.0, 120.0, 255.0]
+                            } else {
+                                [255.0, 255.0, 255.0]
+                            }
+                        } else {
+                            lerp(c, [60.0, 140.0, 255.0], 0.4)
+                        };
+                    }
                 }
                 let i = j * 4;
                 for ch in 0..3 {

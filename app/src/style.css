@@ -203,7 +203,17 @@ code { font-size: 12px; }
 
 /* Structures */
 .structure-list { max-height: 180px; overflow-y: auto; }
-.structure-list button { flex-direction: column; align-items: flex-start; gap: 0; }
+.structure-list button { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; justify-items: start; text-align: left; }
+.structure-list button canvas { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: 4px; background: rgb(0 0 0 / 0.15); image-rendering: pixelated; }
+.structure-list button span, .structure-list button small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+#limits { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; margin: 8px 0; }
+#limits summary { cursor: pointer; font-weight: 600; }
+#limits .row-field { font-size: 13px; }
+#limits .row-field input[type="number"] { width: 54px; }
+#limits .row-field span { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+#limits select { flex: 0 1 auto; min-width: 0; max-width: 112px; }
+.limits-on { color: rgb(90 160 255); font-weight: 600; }
+#structure-find { width: 100%; margin-bottom: 6px; box-sizing: border-box; }
 .structure-list small { color: var(--muted); font-size: 11px; }
 .structure-list .empty-note { color: var(--muted); font-size: 12px; padding: 6px; }
 #structure-panel[hidden], #brush-settings[hidden] { display: none; }
