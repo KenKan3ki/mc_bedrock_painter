@@ -205,6 +205,12 @@ Ideas suggested while building, worked on after the phases above.
   noticeable" (Suggested Dec 23, 2026) Trees now grow one to a 5 x 5 square, trunks at least 3 blocks
   apart whatever their kind, your own trees included. Every paint tool highlights its paint:
   the map goes dark, paint shows bright with a light edge inside and a dark line outside.
+- Dungeon generator: "Look into making an app/integrate a dungeon generator inside the bedrock
+  world painter app." (Suggested Dec 24, 2026) A Dungeon tool: place a dungeon on the map (under
+  the ground or as a ruin on top), pick size, depth and theme; export carves rooms and corridors
+  with an entrance, mob spawners (any vanilla or add-on mob, written as MobSpawner block entities)
+  and loot chests (a LootTable path: vanilla tables or an added add-on's own). Later: your own
+  .mcstructure rooms as pieces, a boss room, saving a dungeon as structure files.
 - **Done Dec 23, 2026.** Biomes from a climate: "whats missing is a way to easily add biomes like
   mesa/snow/forests, is there something similar to a height map that can do smt like that? and
   where its hotter it becomes, for example, a desert or smt tropical yk? could you make a generator
