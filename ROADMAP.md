@@ -211,6 +211,7 @@ Ideas suggested while building, worked on after the phases above.
   with an entrance, mob spawners (any vanilla or add-on mob, written as MobSpawner block entities)
   and loot chests (a LootTable path: vanilla tables or an added add-on's own). Later: your own
   .mcstructure rooms as pieces, a boss room, saving a dungeon as structure files.
+  Dec 24, 2026: John chose a tool inside the app, "but hold off for now".
 - **Done Dec 23, 2026.** Biomes from a climate: "whats missing is a way to easily add biomes like
   mesa/snow/forests, is there something similar to a height map that can do smt like that? and
   where its hotter it becomes, for example, a desert or smt tropical yk? could you make a generator
