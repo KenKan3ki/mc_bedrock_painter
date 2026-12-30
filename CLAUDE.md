@@ -3,8 +3,8 @@
 A WorldPainter-like terrain painter for Minecraft Bedrock: paint heights, ground, biomes,
 trees, caves, ores and structures on a map, then export a Bedrock world. Rust (edition 2024)
 for everything that touches worlds and maps, Tauri 2 for the app window, TypeScript + Vite +
-three.js for the front end. `README.md` is the user guide; `ROADMAP.md` is the plan and the
-backlog.
+three.js for the front end. `README.md` is the user guide; `ROADMAP.md` is the plan; `BACKLOG.md` holds the ideas for
+later, open and done.
 
 ## Folders
 
@@ -92,8 +92,8 @@ that kills the whole app.
 
 ## Docs
 
-Each feature updates README.md (what the user sees) and ROADMAP.md (marked done, with the
-date and the request it answers).
+Each feature updates README.md (what the user sees) and BACKLOG.md (its line moved to Done,
+with the date and the request it answers), in the same commit as the work.
 
 ## Releases and CI
 
@@ -112,8 +112,7 @@ date and the request it answers).
 ## The owner's rules
 
 - Every idea the owner suggests goes into the backlog: a row in the Backlog table of the
-  project guide (the Claude Doc "Building a better WorldPainter") and a line in ROADMAP.md's
-  Backlog. The phase order stays as it is.
+  project guide (the Claude Doc "Building a better WorldPainter") and a line in BACKLOG.md. The phase order stays as it is.
 - On hold until the owner says to start: the dungeon generator (it will be a tool inside
   this app) and custom add-on blocks in structures.
 - Keep the repo free of private details: it is public.

@@ -431,4 +431,4 @@ The LevelDB compressor setup follows Arnis's approach.
 
 ## Roadmap
 
-See `ROADMAP.md`.
+See `ROADMAP.md` for the plan and `BACKLOG.md` for ideas for later.
