@@ -26,6 +26,10 @@ same commit as the work: Done lines say what was built, with the date.
 
 - Climate from pictures: import a temperature or wetness map as a picture, like a heightmap, to draw the climate
   yourself. (From the climate idea, Dec 23, 2026.)
+- Nether and End: "add ability to customize the nether and the end dimension too, not just the
+  overworld". (Suggested Dec 29, 2026) Today a project is one overworld map: Open and Export only
+  read and write the overworld. `keys.rs` in crates/bedrock already knows the Nether's and the
+  End's chunk keys.
 
 ## Done
 
