@@ -1,4 +1,4 @@
-/target
+target/
 *.mcworld
 *.mcworld-staging/
 hello_world/
